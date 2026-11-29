@@ -334,18 +334,21 @@ export type Database = {
           created_at: string
           id: string
           lastname: string
+          linkedin_url: string | null
           name: string
         }
         Insert: {
           created_at?: string
           id?: string
           lastname: string
+          linkedin_url?: string | null
           name: string
         }
         Update: {
           created_at?: string
           id?: string
           lastname?: string
+          linkedin_url?: string | null
           name?: string
         }
         Relationships: []
