@@ -4,7 +4,7 @@
  * Each email only needs to provide the body content and a header title/subtitle.
  */
 
-const LOGO_URL = "https://dpanpro.lovable.app/lovable-uploads/d21193e1-62b9-49fe-854f-eb8275099db9.png";
+const LOGO_URL = "https://cbbqyxxwpkfouvmmjton.supabase.co/storage/v1/object/public/images/logo.png";
 const BRAND_COLOR = "#0FB87F";
 const BRAND_NAME = "Depan.Pro";
 
