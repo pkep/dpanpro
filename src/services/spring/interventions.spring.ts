@@ -1,4 +1,4 @@
-import type { IInterventionsService, AssignTechnicianOptions } from '@/services/interfaces/interventions.interface';
+import type { IInterventionsService, AssignTechnicianOptions, CreateFromInterventionInput, CreateFromInterventionResult } from '@/services/interfaces/interventions.interface';
 import {
   Intervention,
   InterventionFormData,
