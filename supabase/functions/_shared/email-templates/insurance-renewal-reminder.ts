@@ -16,7 +16,6 @@ export interface InsuranceRenewalReminderData {
     | "DEACTIVATED"
     | "MANUAL";
   managerCopied: boolean;
-  managerUrl: string;
   expired: boolean;
   deactivated?: boolean;
 }
@@ -53,7 +52,6 @@ export function buildInsuranceRenewalReminderEmail(
     deactivationDate,
     milestone,
     managerCopied,
-    managerUrl,
     expired,
     deactivated = false,
   } = data;
@@ -90,7 +88,7 @@ export function buildInsuranceRenewalReminderEmail(
   if (managerCopied) {
     parts.push(
       notice(
-        `Votre manager est en copie de ce message. Il peut mettre à jour la date d’assurance depuis <a href="${managerUrl}" style="color:#0C7356;font-weight:700;">l’espace techniciens</a>.`,
+        "Votre manager est en copie de ce message. Il mettra à jour votre fiche après la régularisation.",
         "green",
       ),
     );
