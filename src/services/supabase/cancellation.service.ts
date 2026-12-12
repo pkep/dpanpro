@@ -2,6 +2,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { invoiceService } from '@/services/components/invoice/invoice.service';
 import type { Intervention } from '@/types/intervention.types';
 import { recordInterventionStatusChange } from '@/services/supabase/intervention-history-status.service';
+import { notifyTechnicianCancellation } from '@/services/supabase/technician-cancellation-notify';
 import {ICancellationService} from "@/services/interfaces";
 
 export interface CancellationResult {
@@ -90,6 +91,8 @@ class SupabaseCancellationService implements ICancellationService{
             .eq('intervention_id', interventionId)
             .in('status', ['pending', 'notified']);
 
+          void notifyTechnicianCancellation(interventionId);
+
           // Send invoice for displacement fees
           let invoiceSent = false;
           try {
@@ -137,6 +140,8 @@ class SupabaseCancellationService implements ICancellationService{
         .update({ status: 'cancelled' })
         .eq('intervention_id', interventionId)
         .in('status', ['pending', 'notified']);
+
+      void notifyTechnicianCancellation(interventionId);
 
       // Cancel payment authorization if exists
       try {

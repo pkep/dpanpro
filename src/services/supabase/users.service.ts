@@ -3,7 +3,6 @@ import type { User, UserRole } from '@/types/auth.types';
 import type { DbUser } from '@/types/database.types';
 import type { TablesUpdate } from '@/integrations/supabase/types';
 import { IUsersService } from "@/services/interfaces";
-import type { StaffUser, StaffUserFilters } from "@/services/interfaces/users.interface";
 import {
   computeMissingProfileFields,
   isProfileComplete,
@@ -37,6 +36,7 @@ interface PartnerApplicationRow {
   bank_name: string | null;
   iban: string | null;
   bic: string | null;
+  insurance_expiry_date: string | null;
 }
 
 class UsersService implements IUsersService {
@@ -115,7 +115,7 @@ class UsersService implements IUsersService {
     // Get skills, company and experience from partner_applications
     const { data: apps, error: appsError } = await supabase
       .from('partner_applications')
-      .select('user_id, skills, company_name, years_experience, city, postal_code, zone, validated_at, bank_account_holder, bank_name, iban, bic')
+      .select('user_id, skills, company_name, years_experience, city, postal_code, zone, validated_at, bank_account_holder, bank_name, iban, bic, insurance_expiry_date')
       .in('user_id', userIds);
     if (appsError) throw appsError;
 
@@ -134,7 +134,7 @@ class UsersService implements IUsersService {
     const experienceMap = new Map<string, number>();
     const zoneMap = new Map<string, string[]>();
     const validatedAtMap = new Map<string, string>();
-    const bankMap = new Map<string, { bank_account_holder: string | null; bank_name: string | null; iban: string | null; bic: string | null }>();
+    const bankMap = new Map<string, { bank_account_holder: string | null; bank_name: string | null; iban: string | null; bic: string | null; insurance_expiry_date: string | null }>();
     // Generated Supabase types are behind the schema (no `zone` column) → type the rows explicitly.
     const appRows = (apps ?? []) as unknown as PartnerApplicationRow[];
     appRows.forEach(app => {
@@ -151,6 +151,7 @@ class UsersService implements IUsersService {
           bank_name: app.bank_name,
           iban: app.iban,
           bic: app.bic,
+          insurance_expiry_date: app.insurance_expiry_date,
         });
       }
     });
@@ -193,6 +194,7 @@ class UsersService implements IUsersService {
           bankName: bankMap.get(user.id)?.bank_name,
           iban: bankMap.get(user.id)?.iban,
           bic: bankMap.get(user.id)?.bic,
+          insuranceExpiryDate: bankMap.get(user.id)?.insurance_expiry_date,
         }),
       };
     });
@@ -215,10 +217,10 @@ class UsersService implements IUsersService {
 
     const { data: apps, error: appsError } = await (supabase as any)
       .from('partner_applications')
-      .select('user_id, bank_account_holder, bank_name, iban, bic, status')
+      .select('user_id, bank_account_holder, bank_name, iban, bic, insurance_expiry_date, status')
       .in('user_id', users.map(u => u.id));
     if (appsError) throw appsError;
-    const appRows = (apps ?? []) as Array<{ user_id: string; bank_account_holder: string | null; bank_name: string | null; iban: string | null; bic: string | null; status?: string }>;
+    const appRows = (apps ?? []) as Array<{ user_id: string; bank_account_holder: string | null; bank_name: string | null; iban: string | null; bic: string | null; insurance_expiry_date: string | null; status?: string }>;
     const bankByUser = new Map(appRows.filter(a => a.user_id).map(a => [a.user_id, a]));
 
     return users
@@ -242,6 +244,7 @@ class UsersService implements IUsersService {
             bankName: bank?.bank_name,
             iban: bank?.iban,
             bic: bank?.bic,
+            insuranceExpiryDate: bank?.insurance_expiry_date,
           }),
         };
       })
@@ -443,6 +446,25 @@ class UsersService implements IUsersService {
   }
 
   async toggleActive(id: string, isActive: boolean): Promise<void> {
+    if (isActive) {
+      const { data: user } = await supabase
+        .from('users')
+        .select('role')
+        .eq('id', id)
+        .maybeSingle();
+      if ((user as { role?: string } | null)?.role === 'technician') {
+        const { data: app } = await supabase
+          .from('partner_applications')
+          .select('insurance_expiry_date')
+          .eq('user_id', id)
+          .maybeSingle();
+        const expiry = (app as { insurance_expiry_date?: string | null } | null)?.insurance_expiry_date;
+        const today = new Date().toISOString().slice(0, 10);
+        if (!expiry || expiry <= today) {
+          throw new Error("Réactivation impossible : l'assurance professionnelle doit être renseignée et valide (date future)");
+        }
+      }
+    }
     const { error } = await supabase
       .from('users')
       .update({ is_active: isActive } as TablesUpdate<'users'>)

@@ -1,6 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import { calculateDistance } from '@/utils/geolocation';
-import type { TechnicianPosition, TechnicianProfile, EnrichedTechnicianLocation, ITechniciansService, TechnicianWithoutPosition } from '@/services/interfaces/technicians.interface';
+import { insuranceExpiryStatus } from '@/lib/insuranceExpiry';
+import type { TechnicianPosition, TechnicianProfile, EnrichedTechnicianLocation, ITechniciansService, TechnicianWithoutPosition, TechnicianExpiringInsurance, InsuranceReminderResult } from '@/services/interfaces/technicians.interface';
 
 export interface TechnicianWithLocation {
   id: string;
@@ -247,6 +248,61 @@ class SupabaseTechniciansService implements ITechniciansService {
 
   async remindTechniciansLocation(technicianIds: string[]): Promise<{ sent: number; failed: number; skipped: number }> {
     const { data, error } = await supabase.functions.invoke('send-technician-location-reminder', {
+      body: { technicianIds },
+    });
+    if (error) throw error;
+    if (data?.error) throw new Error(data.error);
+    return data;
+  }
+
+  async getTechniciansWithExpiringInsurance(): Promise<TechnicianExpiringInsurance[]> {
+    const { data: apps, error } = await supabase
+      .from('partner_applications')
+      .select('id, user_id, company_name, insurance_expiry_date, status')
+      .eq('status', 'approved')
+      .not('insurance_expiry_date', 'is', null);
+    if (error) throw error;
+
+    const rows = (apps ?? []).filter((app) => app.user_id && app.insurance_expiry_date);
+    const userIds = rows.map((app) => app.user_id).filter(Boolean) as string[];
+    if (userIds.length === 0) return [];
+
+    const { data: users, error: usersError } = await supabase
+      .from('users')
+      .select('id, first_name, last_name, email, phone, is_active, role')
+      .in('id', userIds)
+      .eq('is_active', true)
+      .eq('role', 'technician');
+    if (usersError) throw usersError;
+
+    return rows
+      .map((app) => {
+        const user = (users ?? []).find((u) => u.id === app.user_id);
+        if (!user) return null;
+        const status = insuranceExpiryStatus(app.insurance_expiry_date);
+        if (!status || (!status.expired && !status.expiringSoon)) return null;
+        return {
+          id: app.id,
+          userId: app.user_id as string,
+          companyName: app.company_name ?? '',
+          firstName: user.first_name ?? '',
+          lastName: user.last_name ?? '',
+          email: user.email,
+          phone: user.phone ?? null,
+          insuranceExpiryDate: app.insurance_expiry_date as string,
+          daysRemaining: status.daysRemaining,
+          expired: status.expired,
+          daysSinceExpiry: status.daysSinceExpiry,
+          deactivationDate: status.deactivationDate,
+          postExpirationMilestone: null,
+        } satisfies TechnicianExpiringInsurance;
+      })
+      .filter((x): x is TechnicianExpiringInsurance => x !== null)
+      .sort((a, b) => a.insuranceExpiryDate.localeCompare(b.insuranceExpiryDate));
+  }
+
+  async remindTechniciansInsurance(technicianIds: string[]): Promise<InsuranceReminderResult> {
+    const { data, error } = await supabase.functions.invoke('send-insurance-renewal-reminder', {
       body: { technicianIds },
     });
     if (error) throw error;

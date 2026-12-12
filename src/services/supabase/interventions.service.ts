@@ -22,6 +22,7 @@ import type { TablesInsert, TablesUpdate } from '@/integrations/supabase/types';
 import type { PaginatedResponse } from '@/types/pagination.types';
 import { dispatchService } from '@/services/supabase/dispatch.service';
 import { recordInterventionStatusChange } from '@/services/supabase/intervention-history-status.service';
+import { notifyTechnicianCancellation } from '@/services/supabase/technician-cancellation-notify';
 import { geocodingService } from '@/services/components/geocoding/geocoding.service';
 import { services } from '@/services/factory';
 import { mapAdminInterventionRow, type AdminInterventionRow } from '@/lib/interventionAdmin';
@@ -294,6 +295,9 @@ class SupabaseInterventionsService implements IInterventionsService {
     this.notifyStatusChange(id, status, oldStatus).catch(err => {
       console.error('Failed to send status change notification:', err);
     });
+    if (status === 'cancelled') {
+      void notifyTechnicianCancellation(id);
+    }
   }
 
   /**
@@ -345,6 +349,9 @@ class SupabaseInterventionsService implements IInterventionsService {
 
     if (error) throw error;
     if (payload.status) recordInterventionStatusChange(id, payload.status);
+    if (payload.status === 'cancelled') {
+      void notifyTechnicianCancellation(id);
+    }
   }
 
   private async notifyStatusChange(
@@ -427,6 +434,8 @@ class SupabaseInterventionsService implements IInterventionsService {
       .update({ status: 'cancelled' })
       .eq('intervention_id', id)
       .in('status', ['pending', 'notified']);
+
+    void notifyTechnicianCancellation(id);
 
     console.log(`Intervention ${id} cancelled by client. Reason: ${reason}`);
   }

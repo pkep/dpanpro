@@ -249,3 +249,17 @@ export function buildScheduledReminderSms(data: ScheduledReminderSmsData): strin
   const timeStr = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
   return `${PREFIX} Bonjour ${data.technicianFirstName}, votre intervention "${data.interventionTitle}" commence à ${timeStr}. ${data.address}, ${data.postalCode} ${data.city}. Préparez votre trajet. Ref: ${data.trackingCode}`;
 }
+
+// ── Intervention cancelled (technician) ────────────────────────────
+interface InterventionCancelledTechnicianSmsData {
+  categoryLabel: string;
+  city: string;
+  trackingCode?: string | null;
+}
+
+export function buildInterventionCancelledTechnicianSms(
+  data: InterventionCancelledTechnicianSmsData,
+): string {
+  const ref = data.trackingCode ? ` Ref: ${data.trackingCode}.` : "";
+  return `${PREFIX} Mission annulée - ${data.categoryLabel} à ${data.city}. Vous n’avez plus besoin d’intervenir.${ref}`;
+}

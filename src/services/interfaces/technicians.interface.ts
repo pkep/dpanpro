@@ -69,6 +69,34 @@ export interface TechnicianPosition {
   city: string;
 }
 
+export interface TechnicianExpiringInsurance {
+  id: string;
+  userId: string;
+  companyName: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string | null;
+  insuranceExpiryDate: string;
+  daysRemaining: number;
+  expired: boolean;
+  daysSinceExpiry: number;
+  deactivationDate: string | null;
+  postExpirationMilestone:
+    | 'EXPIRED_J1'
+    | 'EXPIRED_J10'
+    | 'EXPIRED_J15'
+    | 'DEACTIVATED'
+    | null;
+}
+
+export interface InsuranceReminderResult {
+  sent: number;
+  failed: number;
+  skipped: number;
+  managersCopied: number;
+}
+
 export interface ITechniciansService {
   // ── Géolocalisation ──
   updateTechnicianLocation(userId: string, latitude: number, longitude: number, city: string | null, department: string | null): Promise<void>;
@@ -77,6 +105,8 @@ export interface ITechniciansService {
   getNearestTechnicians(targetLatitude: number, targetLongitude: number, limit?: number): Promise<NearbyTechnician[]>;
   getTechniciansWithoutPosition(): Promise<TechnicianWithoutPosition[]>;
   remindTechniciansLocation(technicianIds: string[]): Promise<{ sent: number; failed: number; skipped: number }>;
+  getTechniciansWithExpiringInsurance(): Promise<TechnicianExpiringInsurance[]>;
+  remindTechniciansInsurance(technicianIds: string[]): Promise<InsuranceReminderResult>;
 
   // ── Profil enrichi ──
   getTechnicianPosition(technicianId: string): Promise<TechnicianPosition | null>;

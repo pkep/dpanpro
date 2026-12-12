@@ -1,4 +1,4 @@
-import type { ITechniciansService, TechnicianWithLocation, NearbyTechnician, TechnicianPosition, TechnicianProfile, EnrichedTechnicianLocation, TechnicianWithoutPosition } from '@/services/interfaces/technicians.interface';
+import type { ITechniciansService, TechnicianWithLocation, NearbyTechnician, TechnicianPosition, TechnicianProfile, EnrichedTechnicianLocation, TechnicianWithoutPosition, TechnicianExpiringInsurance, InsuranceReminderResult } from '@/services/interfaces/technicians.interface';
 import { springHttp } from './http-client';
 
 export class SpringTechniciansService implements ITechniciansService {
@@ -30,6 +30,14 @@ export class SpringTechniciansService implements ITechniciansService {
 
   remindTechniciansLocation(technicianIds: string[]): Promise<{ sent: number; failed: number; skipped: number }> {
     return springHttp.post('/technicians/missing-position/remind', { technicianIds });
+  }
+
+  getTechniciansWithExpiringInsurance(): Promise<TechnicianExpiringInsurance[]> {
+    return springHttp.get<TechnicianExpiringInsurance[]>('/technicians/insurance-expiring');
+  }
+
+  remindTechniciansInsurance(technicianIds: string[]): Promise<InsuranceReminderResult> {
+    return springHttp.post('/technicians/insurance-expiring/remind', { technicianIds });
   }
 
   // ── Profil enrichi ──
