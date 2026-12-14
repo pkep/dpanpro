@@ -15,6 +15,9 @@ interface DbAffiliate {
   last_name: string;
   phone: string;
   email: string | null;
+  address?: string | null;
+  postal_code?: string | null;
+  city?: string | null;
   code: string;
   commission_type: string;
   commission_value: number | string;
@@ -49,6 +52,9 @@ const mapAffiliate = (row: DbAffiliate): Affiliate => ({
   lastName: row.last_name,
   phone: row.phone,
   email: row.email,
+  address: row.address ?? null,
+  postalCode: row.postal_code ?? null,
+  city: row.city ?? null,
   code: row.code,
   commissionType: row.commission_type as 'percentage' | 'fixed',
   commissionValue: Number(row.commission_value),
@@ -96,8 +102,10 @@ export class SupabaseAffiliateService implements IAffiliateService {
 
     if (params.search && params.search.trim()) {
       const s = params.search.trim();
-      // ilike search across first_name, last_name, phone (case-insensitive)
-      query = query.or(`first_name.ilike.%${s}%,last_name.ilike.%${s}%,phone.ilike.%${s}%`);
+      // ilike search across first_name, last_name, phone, address, postal_code, city (case-insensitive)
+      query = query.or(
+        `first_name.ilike.%${s}%,last_name.ilike.%${s}%,phone.ilike.%${s}%,address.ilike.%${s}%,postal_code.ilike.${s}%,city.ilike.%${s}%`
+      );
     }
 
     const from = params.page * params.size;
@@ -127,6 +135,9 @@ export class SupabaseAffiliateService implements IAffiliateService {
       last_name: input.lastName,
       phone: input.phone,
       email: input.email ?? null,
+      address: input.address ?? null,
+      postal_code: input.postalCode ?? null,
+      city: input.city ?? null,
       code,
       commission_type: input.commissionType,
       commission_value: input.commissionValue,
@@ -145,6 +156,9 @@ export class SupabaseAffiliateService implements IAffiliateService {
     if (input.lastName !== undefined) payload.last_name = input.lastName;
     if (input.phone !== undefined) payload.phone = input.phone;
     if (input.email !== undefined) payload.email = input.email;
+    if (input.address !== undefined) payload.address = input.address;
+    if (input.postalCode !== undefined) payload.postal_code = input.postalCode;
+    if (input.city !== undefined) payload.city = input.city;
     if (input.commissionType !== undefined) payload.commission_type = input.commissionType;
     if (input.commissionValue !== undefined) payload.commission_value = input.commissionValue;
     if (input.notes !== undefined) payload.notes = input.notes;
@@ -180,9 +194,31 @@ export class SupabaseAffiliateService implements IAffiliateService {
     if (error) throw error;
   }
 
+  /**
+   * Generates the A5 poster + inline QR client-side and hands them (base64) to the edge function,
+   * which attaches them to the Resend email — same pattern as send-invoice-email.
+   */
   async sendEmail(id: string): Promise<void> {
-    const { error } = await supabase.functions.invoke('affiliate-send-email', { body: { affiliateId: id } });
+    const affiliate = await this.getAffiliate(id);
+    const referralUrl = this.referralUrl(affiliate.code);
+    const { buildAffiliateEmailAttachments } = await import('@/lib/affiliateQrPdf');
+    const attachments = await buildAffiliateEmailAttachments(affiliate.code, referralUrl);
+    const { error } = await supabase.functions.invoke('affiliate-send-email', {
+      body: { affiliateId: id, ...attachments },
+    });
     if (error) throw error;
+  }
+
+  /** Client-side generation (pdf-lib + qrcode) — no edge function required. */
+  async downloadQrPdf(id: string): Promise<Blob> {
+    const affiliate = await this.getAffiliate(id);
+    const { generateAffiliateQrPdf } = await import('@/lib/affiliateQrPdf');
+    const bytes = await generateAffiliateQrPdf({ referralUrl: this.referralUrl(affiliate.code) });
+    return new Blob([bytes], { type: 'application/pdf' });
+  }
+
+  private referralUrl(code: string): string {
+    return `${window.location.origin}/new-intervention?ref=${code}`;
   }
 
   async getTransactions(id: string, params: { page: number; size: number }): Promise<{ content: AffiliateTransaction[]; totalElements: number; totalPages: number }> {

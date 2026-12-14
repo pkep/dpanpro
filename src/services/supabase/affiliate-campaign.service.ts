@@ -1,5 +1,4 @@
 import { supabase } from '@/integrations/supabase/client';
-import { buildAffiliateEmailAttachments } from '@/lib/affiliateQrPdf';
 import {
   normalizeCampaignCode,
 } from '@/lib/campaignDiscount';
@@ -248,6 +247,7 @@ export class SupabaseAffiliateCampaignService implements IAffiliateCampaignServi
     const campaign = await this.getCampaign(id);
     if (!campaign.code) throw new Error('Cette campagne n’a pas de code promo (flyer impossible).');
     const promoUrl = `${window.location.origin}/new-intervention?promo=${encodeURIComponent(campaign.code)}`;
+    const { buildAffiliateEmailAttachments } = await import('@/lib/affiliateQrPdf');
     const attachments = await buildAffiliateEmailAttachments(campaign.code, promoUrl);
     const { error } = await supabase.functions.invoke('campaign-send-email', {
       body: {
