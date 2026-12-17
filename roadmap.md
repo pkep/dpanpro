@@ -2,3 +2,5 @@
 - [x] Restore B2B Spring contract compatibility and user role display.
 - [x] Verify the preview and focused tests.
 - [x] Send DP-S6C24N dispatch SMS only to the three requested technicians.
+- [x] Deploy the two intervention functions and redeploy the 30 base-layout dependants.
+- [x] Verify all deployed functions without creating interventions or sending messages.

@@ -1,0 +1,14 @@
+ALTER TABLE public.signature_id_backfill_20261101 ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.rating_reminders_sent ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.agent_receiver ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.job_runs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.technician_insurance_reminders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.technician_reconnect_reminders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.intervention_technician_backfill_20261101 ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.document_number_backfill_20261031 ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.tags ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.themes ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "tags_public_read" ON public.tags;
+CREATE POLICY "tags_public_read" ON public.tags FOR SELECT TO anon, authenticated USING (true);
+DROP POLICY IF EXISTS "themes_public_read" ON public.themes;
+CREATE POLICY "themes_public_read" ON public.themes FOR SELECT TO anon, authenticated USING (true);
