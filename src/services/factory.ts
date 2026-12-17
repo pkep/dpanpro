@@ -203,7 +203,7 @@ function createSpringServices(): ServiceContainer {
     users: new SpringUsersService(),
     dispatch: new SpringDispatchService(),
     payment: new SpringPaymentService(),
-    quotes: supabaseQuotesService, // Quotes has client-side pricing logic, keep Supabase
+    quotes: new SpringQuotesService(),
     ratings: new SpringRatingsService(),
     messages: new SpringMessagesService(),
     schedule: new SpringScheduleService(),

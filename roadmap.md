@@ -6,4 +6,5 @@
 - [x] Verify all deployed functions without creating interventions or sending messages.
 - [x] Restore password and email dependencies; redeploy 73 current functions without executing them.
 - [x] Resolve the imported repository's compilation blocker and check password compatibility (13 tests passed).
-- [ ] Deploy send-insurance-renewal-reminder, batch-technician-insurance-reminders and batch-technician-expired-insurance — awaiting the user's missing _shared/insurance-expiry.ts.
+- [x] Adapt src/lib/insuranceExpiry.ts for functions and deploy all three insurance functions without executing them (76/76 functions deployed).
+- [x] Correct Spring quote persistence identified by review and test its existing endpoints (24 focused tests passed).
