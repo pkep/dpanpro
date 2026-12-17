@@ -131,7 +131,7 @@ Deno.serve(async (req) => {
       body: JSON.stringify({
         from: `Depan.Pro <${fromEmail}>`,
         to: email,
-        subject: `Offre ${campaign.name} — code ${campaign.code}`,
+        subject: `Depan.Pro: ${campaign.name} — code ${campaign.code}`,
         html,
         ...(attachments.length > 0 ? { attachments } : {}),
       }),

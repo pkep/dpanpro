@@ -148,7 +148,7 @@ Deno.serve(async (req) => {
       body: JSON.stringify({
         from: `Depan.Pro <${fromEmail}>`,
         to: affiliate.email,
-        subject: `Votre QR Code affilié Depan.Pro — ${affiliate.code}`,
+        subject: `Depan.Pro: Votre QR Code affilié — ${affiliate.code}`,
         html,
         ...(attachments.length > 0 ? { attachments } : {}),
       }),

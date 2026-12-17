@@ -77,7 +77,6 @@ serve(async (req) => {
       .map((manager) => manager.email)
       .filter((email): email is string => Boolean(email));
 
-    const frontendUrl = (Deno.env.get("FRONTEND_URL") || "https://depan.pro").replace(/\/+$/, "");
     const appEnv = Deno.env.get("APP_ENV") ?? "production";
     const testMode = Deno.env.get("EMAIL_TEST_MODE") === "true";
     const testRecipient = Deno.env.get("EMAIL_TEST_RECIPIENT")?.trim();
@@ -121,7 +120,6 @@ serve(async (req) => {
             deactivationDate: status.deactivationDate ? displayDate(status.deactivationDate) : null,
             milestone,
             managerCopied: !override && managerEmails.length > 0,
-            managerUrl: `${frontendUrl}/manager/technicians`,
             expired: true,
             deactivated: true,
           });
@@ -149,7 +147,6 @@ serve(async (req) => {
           deactivationDate: status.deactivationDate ? displayDate(status.deactivationDate) : null,
           milestone,
           managerCopied: !override && managerEmails.length > 0,
-          managerUrl: `${frontendUrl}/manager/technicians`,
           expired: true,
           deactivated: false,
         });
