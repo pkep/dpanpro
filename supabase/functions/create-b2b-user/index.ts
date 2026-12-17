@@ -1,7 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { encode } from "https://deno.land/std@0.168.0/encoding/hex.ts";
-import { buildLoginUrl } from "../_shared/app-url.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -128,7 +127,7 @@ serve(async (req) => {
 
     // Email de bienvenue (best-effort, ne bloque pas la création)
     try {
-      await fetch(`${supabaseUrl}/functions/v1/send-welcome-admin-email`, {
+      await fetch(`${supabaseUrl}/functions/v1/send-b2b-access-email`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -137,10 +136,8 @@ serve(async (req) => {
         body: JSON.stringify({
           email: normalizedEmail,
           firstName: resolvedFirstName,
-          lastName: resolvedLastName,
-          role: "b2b",
           tempPassword,
-          loginUrl: buildLoginUrl(),
+          mode: "created",
         }),
       });
     } catch (emailError) {
