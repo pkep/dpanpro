@@ -491,6 +491,7 @@ export type Database = {
           created_by: string | null
           id: string
           is_active: boolean
+          last_access_resend_at: string | null
           postal_code: string | null
           siret: string | null
           updated_at: string
@@ -511,6 +512,7 @@ export type Database = {
           created_by?: string | null
           id?: string
           is_active?: boolean
+          last_access_resend_at?: string | null
           postal_code?: string | null
           siret?: string | null
           updated_at?: string
@@ -530,6 +532,7 @@ export type Database = {
           created_by?: string | null
           id?: string
           is_active?: boolean
+          last_access_resend_at?: string | null
           postal_code?: string | null
           siret?: string | null
           updated_at?: string
