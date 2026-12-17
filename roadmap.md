@@ -4,3 +4,6 @@
 - [x] Send DP-S6C24N dispatch SMS only to the three requested technicians.
 - [x] Deploy the two intervention functions and redeploy the 30 base-layout dependants.
 - [x] Verify all deployed functions without creating interventions or sending messages.
+- [x] Restore password and email dependencies; redeploy 73 current functions without executing them.
+- [x] Resolve the imported repository's compilation blocker and check password compatibility (13 tests passed).
+- [ ] Deploy send-insurance-renewal-reminder, batch-technician-insurance-reminders and batch-technician-expired-insurance — awaiting the user's missing _shared/insurance-expiry.ts.
