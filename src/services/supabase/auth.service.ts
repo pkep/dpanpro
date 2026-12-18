@@ -24,9 +24,14 @@ class AuthService implements IAuthService {
           requiresEmailVerification: result?.requiresEmailVerification,
         };
       }
-      if (result.accessToken) {
-        localStorage.setItem('depanpro_token', result.accessToken);
+      if (result.accessToken && result.refreshToken) {
+        const { error: sessionError } = await supabase.auth.setSession({
+          access_token: result.accessToken,
+          refresh_token: result.refreshToken,
+        });
+        if (sessionError) throw sessionError;
       }
+      localStorage.removeItem('depanpro_token');
       const user = this.mapDbUserToUser(result.user as unknown as DbUser);
       this.currentUser = user;
       this.notifyListeners();

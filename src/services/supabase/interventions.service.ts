@@ -961,8 +961,8 @@ async updateEstimatedPrice(interventionId: string, estimatedPrice: number): Prom
   }
 
   async getInterventionByTrackingCode(trackingCode: string): Promise<Intervention | null> {
-    const customToken = typeof localStorage !== 'undefined' ? localStorage.getItem('depanpro_token') : null;
-    if (!customToken) {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
       const { data, error } = await (supabase as any).rpc('track_intervention', { _code: trackingCode });
       if (error) throw error;
       const row = Array.isArray(data) ? data[0] : data;
