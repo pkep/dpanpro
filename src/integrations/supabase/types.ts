@@ -3368,6 +3368,7 @@ export type Database = {
       }
       users: {
         Row: {
+          auth_user_id: string | null
           avatar_url: string | null
           company_address: string | null
           company_logo_url: string | null
@@ -3397,6 +3398,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          auth_user_id?: string | null
           avatar_url?: string | null
           company_address?: string | null
           company_logo_url?: string | null
@@ -3425,6 +3427,7 @@ export type Database = {
           vat_number?: string | null
         }
         Update: {
+          auth_user_id?: string | null
           avatar_url?: string | null
           company_address?: string | null
           company_logo_url?: string | null
@@ -3539,6 +3542,7 @@ export type Database = {
         }
       }
       can_create_managers: { Args: { _user_id: string }; Returns: boolean }
+      current_user_id: { Args: Record<PropertyKey, never>; Returns: string }
       generate_tracking_code: {
         Args: Record<PropertyKey, never>
         Returns: string
