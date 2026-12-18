@@ -1,7 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hashPassword, verifyPassword } from "../_shared/password.ts";
-import { verifyJwt } from "../_shared/jwt.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -13,21 +12,38 @@ serve(async (req) => {
   try {
     const authHeader = req.headers.get("Authorization") ?? "";
     const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
-    const payload = token ? await verifyJwt(token, Deno.env.get("SUPABASE_JWT_SECRET")!) : null;
-    const userId = typeof payload?.sub === "string" ? payload.sub : null;
-    if (!userId) {
+    if (!token) {
       return new Response(JSON.stringify({ error: "Authentification requise" }), {
         status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+    const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    const { data: authData, error: authError } = await supabase.auth.getUser(token);
+    if (authError || !authData.user) {
+      return new Response(JSON.stringify({ error: "Session invalide" }), {
+        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const body = await req.json();
-    const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-    const { data: user, error } = await supabase
+    let { data: user } = await supabase
       .from("users")
       .select("id, password_hash")
-      .eq("id", userId)
+      .eq("auth_user_id", authData.user.id)
       .maybeSingle();
-    if (error) throw error;
+    if (!user && authData.user.email) {
+      const { data: byEmail } = await supabase
+        .from("users")
+        .select("id, password_hash")
+        .eq("email", authData.user.email.toLowerCase())
+        .maybeSingle();
+      if (byEmail) {
+        user = byEmail;
+        await supabase.from("users").update({ auth_user_id: authData.user.id }).eq("id", byEmail.id);
+      }
+    }
     if (!user) throw new Error("Utilisateur introuvable");
 
     if (body.action === "change") {
@@ -49,8 +65,15 @@ serve(async (req) => {
     const { error: updateError } = await supabase
       .from("users")
       .update({ password_hash: passwordHash, must_change_password: false })
-      .eq("id", userId);
+      .eq("id", user.id);
     if (updateError) throw updateError;
+    const { error: authUpdateError } = await supabase.auth.admin.updateUserById(authData.user.id, {
+      password: newPassword,
+    });
+    if (authUpdateError) {
+      await supabase.from("users").update({ password_hash: user.password_hash }).eq("id", user.id);
+      throw authUpdateError;
+    }
 
     return new Response(JSON.stringify({ success: true }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },

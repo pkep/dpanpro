@@ -17,7 +17,9 @@ serve(async (req) => {
       });
     }
     const email = String(credentials.email).trim().toLowerCase();
-    const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
     const { data: existing } = await supabase.from("users").select("id").eq("email", email).maybeSingle();
     if (existing) {
       return new Response(JSON.stringify({ success: false, error: "Cette adresse email existe déjà !" }), {
@@ -40,6 +42,23 @@ serve(async (req) => {
       vat_number: credentials.vatNumber || null,
     }).select("*").single();
     if (error) throw error;
+
+    let authUserId: string | null = null;
+    const { data: created, error: createError } = await supabase.auth.admin.createUser({
+      email,
+      password: String(credentials.password),
+      email_confirm: false,
+    });
+    if (!createError && created.user) {
+      authUserId = created.user.id;
+    } else {
+      const { data: list } = await supabase.auth.admin.listUsers({ page: 1, perPage: 1000 });
+      authUserId = (list?.users ?? []).find((u: { email?: string | null }) => (u.email ?? "").toLowerCase() === email)?.id ?? null;
+    }
+    if (authUserId) {
+      await supabase.from("users").update({ auth_user_id: authUserId }).eq("id", user.id);
+    }
+
     await supabase.from("user_roles").insert({ user_id: user.id, role: "client" }).then(() => {});
     try {
       await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/send-verification-email`, {
@@ -48,7 +67,7 @@ serve(async (req) => {
         body: JSON.stringify({ userId: user.id, email: user.email, firstName: user.first_name }),
       });
     } catch (e) { console.error("send-verification-email failed", e); }
-    const { password_hash: _hash, ...profile } = user;
+    const { password_hash: _hash, auth_user_id: _authUserId, ...profile } = user;
     return new Response(JSON.stringify({ success: true, user: profile, requiresEmailVerification: true }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

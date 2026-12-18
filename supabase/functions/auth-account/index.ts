@@ -22,8 +22,16 @@ serve(async (req) => {
       if (error) throw error;
       if (!tokenData || tokenData.used_at) throw new Error("Token invalide ou déjà utilisé");
       if (new Date(tokenData.expires_at) < new Date()) throw new Error("Token expiré");
-      const { error: userError } = await supabase.from("users").update({ is_active: true }).eq("id", tokenData.user_id);
+      const { data: userRow, error: userError } = await supabase
+        .from("users")
+        .update({ is_active: true })
+        .eq("id", tokenData.user_id)
+        .select("auth_user_id")
+        .maybeSingle();
       if (userError) throw userError;
+      if (userRow?.auth_user_id) {
+        await supabase.auth.admin.updateUserById(userRow.auth_user_id, { email_confirm: true });
+      }
       const { error: tokenError } = await supabase.from("email_verification_tokens").update({ used_at: new Date().toISOString() }).eq("id", tokenData.id);
       if (tokenError) throw tokenError;
       return new Response(JSON.stringify({ success: true }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
