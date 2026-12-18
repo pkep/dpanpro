@@ -1,7 +1,5 @@
-import { encode } from "https://deno.land/std@0.168.0/encoding/hex.ts";
-
 function uint8ArrayToHex(arr: Uint8Array): string {
-  return new TextDecoder().decode(encode(arr));
+  return Array.from(arr, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 export async function hashPassword(password: string): Promise<string> {

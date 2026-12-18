@@ -1,4 +1,6 @@
-import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
+// Accept clients from any supported supabase-js version without nominal type conflicts.
+// deno-lint-ignore no-explicit-any
+type SupabaseClient = any;
 
 /**
  * B2B : le client final (bénéficiaire) n'est PAS notre client direct.

@@ -7,6 +7,10 @@ class SupabaseQuestionnaireService implements IQuestionnaireService {
     return {};
   }
 
+  clearCache(): void {
+    // This service does not cache questionnaire data.
+  }
+
   async getQuestionnaireResult(resultId: string): Promise<QuestionnaireResult | null> {
     try {
       const { data, error } = await supabase
