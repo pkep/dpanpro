@@ -3641,6 +3641,18 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      track_intervention: {
+        Args: { _code: string }
+        Returns: {
+          category: string
+          city: string
+          id: string
+          scheduled_at: string
+          status: string
+          technician_first_name: string
+          tracking_code: string
+        }[]
+      }
       validate_technician_qualification: {
         Args: { p_application_id: string }
         Returns: {
