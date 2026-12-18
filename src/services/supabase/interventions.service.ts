@@ -961,6 +961,36 @@ async updateEstimatedPrice(interventionId: string, estimatedPrice: number): Prom
   }
 
   async getInterventionByTrackingCode(trackingCode: string): Promise<Intervention | null> {
+    const customToken = typeof localStorage !== 'undefined' ? localStorage.getItem('depanpro_token') : null;
+    if (!customToken) {
+      const { data, error } = await (supabase as any).rpc('track_intervention', { _code: trackingCode });
+      if (error) throw error;
+      const row = Array.isArray(data) ? data[0] : data;
+      if (!row) return null;
+      return {
+        id: row.id,
+        trackingCode: row.tracking_code,
+        title: '',
+        description: null,
+        category: row.category,
+        status: row.status,
+        priority: 'normal',
+        address: '',
+        city: row.city || '',
+        postalCode: '',
+        latitude: null,
+        longitude: null,
+        clientEmail: null,
+        clientPhone: null,
+        technicianId: null,
+        createdAt: '',
+        scheduledAt: row.scheduled_at ?? null,
+        startedAt: null,
+        completedAt: null,
+        estimatedPrice: null,
+        finalPrice: null,
+      } as unknown as Intervention;
+    }
     const { data, error } = await supabase
       .from('interventions')
       .select('id, tracking_code, title, category, status, city, created_at, *')

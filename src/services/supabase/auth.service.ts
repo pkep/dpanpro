@@ -13,78 +13,24 @@ class AuthService implements IAuthService {
 
   async login(credentials: LoginCredentials): Promise<AuthResponse> {
     try {
-      // Récupérer l'utilisateur depuis la table users du schéma public
-      const { data: userData, error } = await supabase
-        .from('users')
-        .select('*')
-        .eq('email', credentials.email.toLowerCase())
-        .maybeSingle();
-
-      if (error) throw error;
-      if (!userData) {
-        return { success: false, error: 'Email ou mot de passe incorrect' };
-      }
-
-      const dbUser = userData as unknown as DbUser;
-
-      // Vérifier le mot de passe via une edge function
-      const { data: verifyResult, error: verifyError } = await supabase.functions.invoke('verify-password', {
-        body: { 
-          password: credentials.password, 
-          hash: dbUser.password_hash 
-        }
+      const { data: result, error } = await supabase.functions.invoke('auth-login', {
+        body: { email: credentials.email.toLowerCase(), password: credentials.password },
       });
-
-      if (verifyError || !verifyResult?.valid) {
-        return { success: false, error: 'Email ou mot de passe incorrect' };
+      if (error) throw error;
+      if (!result?.success || !result?.user) {
+        return {
+          success: false,
+          error: result?.error || 'Email ou mot de passe incorrect',
+          requiresEmailVerification: result?.requiresEmailVerification,
+        };
       }
-
-      // Check account status (clients: email verification; staff/B2B: admin deactivation)
-      const dbUserCheck = userData as unknown as DbUser;
-      if (!dbUserCheck.is_active) {
-        if (dbUserCheck.role === 'client') {
-          return { success: false, error: 'Veuillez confirmer votre adresse email avant de vous connecter. Vérifiez votre boîte de réception.', requiresEmailVerification: true };
-        }
-        return { success: false, error: 'Compte désactivé. Contactez le support.' };
+      if (result.accessToken) {
+        localStorage.setItem('depanpro_token', result.accessToken);
       }
-
-      try {
-        await supabase.functions.invoke('record-user-activity', {
-          body: { userId: dbUser.id, kind: 'login' },
-        });
-      } catch (activityError) {
-        console.error('record-user-activity login failed:', activityError);
-      }
-
-      // Créer la session
-      const user: User = {
-        id: dbUser.id,
-        email: dbUser.email,
-        firstName: dbUser.first_name,
-        lastName: dbUser.last_name,
-        phone: dbUser.phone,
-        role: dbUser.role as UserRole,
-        isActive: dbUser.is_active,
-        isCompany: dbUser.is_company,
-        companyName: dbUser.company_name,
-        companyAddress: dbUser.company_address,
-        siren: dbUser.siren,
-        vatNumber: dbUser.vat_number,
-        avatarUrl: dbUser.avatar_url,
-        companyLogoUrl: dbUser.company_logo_url,
-        mustChangePassword: dbUser.must_change_password,
-        lastLoginAt: dbUser.last_login_at ?? null,
-        lastSeenAt: dbUser.last_seen_at ?? null,
-        createdAt: dbUser.created_at,
-        updatedAt: dbUser.updated_at,
-      };
-
+      const user = this.mapDbUserToUser(result.user as unknown as DbUser);
       this.currentUser = user;
       this.notifyListeners();
-      
-      // Stocker la session
       localStorage.setItem('depanpro_user', JSON.stringify(user));
-      
       return { success: true, user };
     } catch (error) {
       console.error('Login error:', error);
@@ -94,92 +40,18 @@ class AuthService implements IAuthService {
 
   async register(credentials: RegisterCredentials): Promise<AuthResponse> {
     try {
-      // Vérifier si l'email existe déjà
-      const { data: existing } = await supabase
-        .from('users')
-        .select('id')
-        .eq('email', credentials.email.toLowerCase())
-        .maybeSingle();
-
-      if (existing) {
-        return { success: false, error: 'Cette adresse email existe déjà !' };
-      }
-
-      // Hasher le mot de passe via edge function
-      const { data: hashResult, error: hashError } = await supabase.functions.invoke('hash-password', {
-        body: { password: credentials.password }
+      const { data: result, error } = await supabase.functions.invoke('auth-register', {
+        body: credentials,
       });
-
-      if (hashError || !hashResult?.hash) {
-        return { success: false, error: 'Erreur lors de la création du compte' };
-      }
-
-      const insertData: DbUserInsert = {
-        email: credentials.email.toLowerCase(),
-        password_hash: hashResult.hash,
-        first_name: credentials.firstName,
-        last_name: credentials.lastName,
-        phone: credentials.phone || null,
-        role: 'client',
-        is_active: false, // Inactive until email verified
-        is_company: credentials.isCompany || false,
-        company_name: credentials.companyName || null,
-        company_address: credentials.companyAddress || null,
-        siren: credentials.siren || null,
-        vat_number: credentials.vatNumber || null,
-      };
-
-      // Créer l'utilisateur
-      const { data: newUserData, error } = await supabase
-        .from('users')
-        .insert(insertData as TablesInsert<'users'>)
-        .select()
-        .single();
-
       if (error) throw error;
-      if (!newUserData) {
-        return { success: false, error: 'Erreur lors de la création du compte' };
+      if (!result?.success || !result?.user) {
+        return { success: false, error: result?.error || "Erreur lors de la création du compte" };
       }
-
-      const newUser = newUserData as unknown as DbUser;
-
-      const user: User = {
-        id: newUser.id,
-        email: newUser.email,
-        firstName: newUser.first_name,
-        lastName: newUser.last_name,
-        phone: newUser.phone,
-        role: newUser.role as UserRole,
-        isActive: newUser.is_active,
-        isCompany: newUser.is_company,
-        companyName: newUser.company_name,
-        companyAddress: newUser.company_address,
-        siren: newUser.siren,
-        vatNumber: newUser.vat_number,
-        avatarUrl: newUser.avatar_url,
-        companyLogoUrl: newUser.company_logo_url,
-        mustChangePassword: newUser.must_change_password,
-        createdAt: newUser.created_at,
-        updatedAt: newUser.updated_at,
-      };
-
-      // Don't auto-login: send verification email instead
-      try {
-        await supabase.functions.invoke('send-verification-email', {
-          body: {
-            userId: user.id,
-            email: user.email,
-            firstName: user.firstName,
-          },
-        });
-      } catch (emailError) {
-        console.error('Failed to send verification email:', emailError);
-      }
-
+      const user = this.mapDbUserToUser(result.user as unknown as DbUser);
       return { success: true, user, requiresEmailVerification: true };
     } catch (error) {
       console.error('Register error:', error);
-      return { success: false, error: 'Erreur lors de l\'inscription' };
+      return { success: false, error: "Erreur lors de l'inscription" };
     }
   }
 
@@ -385,7 +257,7 @@ class AuthService implements IAuthService {
     try {
       const { data, error } = await supabase
         .from('users')
-        .select('*')
+        .select('id, email, first_name, last_name, phone, role, is_active, is_company, company_name, company_address, siren, vat_number, avatar_url, company_logo_url, must_change_password, last_login_at, last_seen_at, created_at, updated_at, photo_quality_ok, photo_quality_checked_at, photo_quality_issues')
         .eq('id', current.id)
         .maybeSingle();
 
@@ -459,115 +331,33 @@ class AuthService implements IAuthService {
    */
 
   async changePassword(currentPassword: string, newPassword: string): Promise<void> {
-    const user = this.getCurrentUser();
-    if (!user) {
-      throw new Error('Utilisateur non connecté');
-    }
-
-    // Verify current password
-    const { data: userData, error: userError } = await supabase
-      .from('users')
-      .select('password_hash')
-      .eq('id', user.id)
-      .maybeSingle();
-
-    if (userError) throw userError;
-    if (!userData) throw new Error('Utilisateur non trouvé');
-
-    // Verify the current password
-    const { data: verifyResult, error: verifyError } = await supabase.functions.invoke('verify-password', {
-      body: {
-        password: currentPassword,
-        hash: userData.password_hash
-      }
+    const { data, error } = await supabase.functions.invoke('auth-password', {
+      body: { action: 'change', currentPassword, newPassword },
     });
-
-    if (verifyError || !verifyResult?.valid) {
-      throw new Error('Mot de passe actuel incorrect');
-    }
-
-    // Hash the new password
-    const { data: hashResult, error: hashError } = await supabase.functions.invoke('hash-password', {
-      body: { password: newPassword }
-    });
-
-    if (hashError) throw hashError;
-
-    // Update password in database
-    const { error: updateError } = await supabase
-      .from('users')
-      .update({ password_hash: hashResult.hash })
-      .eq('id', user.id);
-
-    if (updateError) throw updateError;
+    if (error) throw error;
+    if (data?.error) throw new Error(data.error);
   }
 
   /**
    * Resend verification email to user
    */
   async resendVerificationEmail(email: string): Promise<void> {
-    try {
-      console.log('resendVerificationEmail: ' + email);
-      const { data: userData, error: userError } = await supabase
-        .from('users')
-        .select('id, first_name')
-        .eq('email', email.toLowerCase())
-        .maybeSingle();
-
-      if (userError) throw userError;
-      if (!userData) throw new Error('Utilisateur non trouvé');
-
-      await supabase.functions.invoke('send-verification-email', {
-        body: {
-          userId: userData.id,
-          email,
-          firstName: userData.first_name,
-        },
-      });
-    } catch (error) {
-      console.error('Error resending verification email:', error);
-      throw error;
-    }
+    const { data, error } = await supabase.functions.invoke('auth-account', {
+      body: { action: 'resend-verification', email: email.toLowerCase() },
+    });
+    if (error) throw error;
+    if (data?.error) throw new Error(data.error);
   }
 
   /**
    * Verify user email with token
    */
   async verifyEmail(token: string): Promise<void> {
-    try {
-      const { data: tokenData, error: tokenError } = await supabase
-        .from('email_verification_tokens')
-        .select('user_id, expires_at')
-        .eq('token', token)
-        .maybeSingle();
-
-      if (tokenError) throw tokenError;
-      if (!tokenData) throw new Error('Token invalid or expired');
-
-      // Check if token has expired
-      if (new Date(tokenData.expires_at) < new Date()) {
-        throw new Error('Token expired');
-      }
-
-      // Mark email as verified (set is_active = true)
-      const { error: updateError } = await supabase
-        .from('users')
-        .update({ is_active: true })
-        .eq('id', tokenData.user_id);
-
-      if (updateError) throw updateError;
-
-      // Mark token as used
-      const { error: tokenUpdateError } = await supabase
-        .from('email_verification_tokens')
-        .update({ used_at: new Date().toISOString() })
-        .eq('token', token);
-
-      if (tokenUpdateError) throw tokenUpdateError;
-    } catch (error) {
-      console.error('Error verifying email:', error);
-      throw error;
-    }
+    const { data, error } = await supabase.functions.invoke('auth-account', {
+      body: { action: 'verify-email', token },
+    });
+    if (error) throw error;
+    if (data?.error) throw new Error(data.error);
   }
 
   /**
@@ -575,45 +365,20 @@ class AuthService implements IAuthService {
    */
   async resetPassword(token: string, newPassword: string): Promise<{ success: boolean }> {
     try {
-      const { data: tokenData, error: tokenError } = await supabase
-        .from('password_reset_tokens')
-        .select('user_id, expires_at')
-        .eq('token', token)
-        .maybeSingle();
-
-      if (tokenError) throw tokenError;
-      if (!tokenData) {
-        return { success: false };
-      }
-
-      // Check if token has expired
-      if (new Date(tokenData.expires_at) < new Date()) {
-        return { success: false };
-      }
-
-      // Hash the new password
-      const { data: hashResult, error: hashError } = await supabase.functions.invoke('hash-password', {
-        body: { password: newPassword }
+      const { data, error } = await supabase.functions.invoke('reset-password', {
+        body: { token, newPassword },
       });
-
-      if (hashError) throw hashError;
-
-      // Update password in database
-      const { error: updateError } = await supabase
-        .from('users')
-        .update({ password_hash: hashResult.hash })
-        .eq('id', tokenData.user_id);
-
-      if (updateError) throw updateError;
-
-      // Mark token as used
-      const { error: tokenUpdateError } = await supabase
-        .from('password_reset_tokens')
-        .update({ used_at: new Date().toISOString() })
-        .eq('token', token);
-
-      if (tokenUpdateError) throw tokenUpdateError;
-
+      if (error) {
+        const response = (error as { context?: Response }).context;
+        if (response) {
+          try {
+            const body = await response.json() as { error?: string };
+            if (body?.error) throw new Error(body.error);
+          } catch { /* ignore */ }
+        }
+        return { success: false };
+      }
+      if (data?.error) return { success: false };
       return { success: true };
     } catch (error) {
       console.error('Error resetting password:', error);
