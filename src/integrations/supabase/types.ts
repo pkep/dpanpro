@@ -361,6 +361,247 @@ export type Database = {
         }
         Relationships: []
       }
+      b2b_contact_requests: {
+        Row: {
+          company: string | null
+          consent: boolean
+          created_at: string
+          email: string
+          email_error: string | null
+          email_sent_at: string | null
+          email_status: string | null
+          first_name: string
+          id: string
+          last_name: string
+          message: string
+          phone: string | null
+          reference: string
+          request_type: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          company?: string | null
+          consent?: boolean
+          created_at?: string
+          email: string
+          email_error?: string | null
+          email_sent_at?: string | null
+          email_status?: string | null
+          first_name: string
+          id?: string
+          last_name: string
+          message: string
+          phone?: string | null
+          reference: string
+          request_type: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          company?: string | null
+          consent?: boolean
+          created_at?: string
+          email?: string
+          email_error?: string | null
+          email_sent_at?: string | null
+          email_status?: string | null
+          first_name?: string
+          id?: string
+          last_name?: string
+          message?: string
+          phone?: string | null
+          reference?: string
+          request_type?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      b2b_demo_requests: {
+        Row: {
+          calendar_url: string | null
+          calendly_event_uri: string | null
+          calendly_invitee_uri: string | null
+          company: string
+          consent: boolean
+          created_at: string
+          email: string
+          email_error: string | null
+          email_sent_at: string | null
+          email_status: string | null
+          first_name: string
+          format: string
+          id: string
+          last_name: string
+          objectives: string
+          phone: string | null
+          reference: string
+          scheduled_at: string | null
+          scheduled_timezone: string | null
+          siret: string
+          status: string
+          team_size: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          calendar_url?: string | null
+          calendly_event_uri?: string | null
+          calendly_invitee_uri?: string | null
+          company: string
+          consent?: boolean
+          created_at?: string
+          email: string
+          email_error?: string | null
+          email_sent_at?: string | null
+          email_status?: string | null
+          first_name: string
+          format?: string
+          id?: string
+          last_name: string
+          objectives: string
+          phone?: string | null
+          reference: string
+          scheduled_at?: string | null
+          scheduled_timezone?: string | null
+          siret: string
+          status?: string
+          team_size?: string | null
+          updated_at?: string
+        }
+        Update: {
+          calendar_url?: string | null
+          calendly_event_uri?: string | null
+          calendly_invitee_uri?: string | null
+          company?: string
+          consent?: boolean
+          created_at?: string
+          email?: string
+          email_error?: string | null
+          email_sent_at?: string | null
+          email_status?: string | null
+          first_name?: string
+          format?: string
+          id?: string
+          last_name?: string
+          objectives?: string
+          phone?: string | null
+          reference?: string
+          scheduled_at?: string | null
+          scheduled_timezone?: string | null
+          siret?: string
+          status?: string
+          team_size?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      b2b_email_change_requests: {
+        Row: {
+          code_hash: string
+          confirmed_at: string | null
+          created_at: string
+          expires_at: string
+          id: string
+          new_email: string
+          partner_id: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          code_hash: string
+          confirmed_at?: string | null
+          created_at?: string
+          expires_at: string
+          id?: string
+          new_email: string
+          partner_id: string
+          user_id?: string | null
+        }
+        Update: {
+          code_hash?: string
+          confirmed_at?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          new_email?: string
+          partner_id?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "b2b_email_change_requests_partner_id_fkey"
+            columns: ["partner_id"]
+            isOneToOne: false
+            referencedRelation: "b2b_partners"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "b2b_email_change_requests_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      b2b_invoice_payments: {
+        Row: {
+          amount: number
+          created_at: string
+          currency: string
+          id: string
+          invoice_id: string
+          paid_at: string | null
+          partner_id: string
+          provider: string
+          provider_payment_id: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount?: number
+          created_at?: string
+          currency?: string
+          id?: string
+          invoice_id: string
+          paid_at?: string | null
+          partner_id: string
+          provider?: string
+          provider_payment_id?: string | null
+          status?: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          currency?: string
+          id?: string
+          invoice_id?: string
+          paid_at?: string | null
+          partner_id?: string
+          provider?: string
+          provider_payment_id?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "b2b_invoice_payments_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "b2b_invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "b2b_invoice_payments_partner_id_fkey"
+            columns: ["partner_id"]
+            isOneToOne: false
+            referencedRelation: "b2b_partners"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       b2b_invoices: {
         Row: {
           created_at: string
@@ -493,6 +734,7 @@ export type Database = {
           is_active: boolean
           last_access_resend_at: string | null
           postal_code: string | null
+          reset_email_enabled: boolean
           siret: string | null
           updated_at: string
           user_id: string | null
@@ -514,6 +756,7 @@ export type Database = {
           is_active?: boolean
           last_access_resend_at?: string | null
           postal_code?: string | null
+          reset_email_enabled?: boolean
           siret?: string | null
           updated_at?: string
           user_id?: string | null
@@ -534,6 +777,7 @@ export type Database = {
           is_active?: boolean
           last_access_resend_at?: string | null
           postal_code?: string | null
+          reset_email_enabled?: boolean
           siret?: string | null
           updated_at?: string
           user_id?: string | null
@@ -552,6 +796,76 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      b2b_sites: {
+        Row: {
+          address: string
+          city: string | null
+          concierge_name: string | null
+          concierge_phone: string | null
+          created_at: string
+          created_by: string | null
+          details: string | null
+          id: string
+          is_active: boolean
+          manager_name: string
+          name: string
+          partner_id: string
+          postal_code: string | null
+          type: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          address: string
+          city?: string | null
+          concierge_name?: string | null
+          concierge_phone?: string | null
+          created_at?: string
+          created_by?: string | null
+          details?: string | null
+          id?: string
+          is_active?: boolean
+          manager_name: string
+          name: string
+          partner_id: string
+          postal_code?: string | null
+          type?: string
+          updated_at?: string
+        }
+        Update: {
+          address?: string
+          city?: string | null
+          concierge_name?: string | null
+          concierge_phone?: string | null
+          created_at?: string
+          created_by?: string | null
+          details?: string | null
+          id?: string
+          is_active?: boolean
+          manager_name?: string
+          name?: string
+          partner_id?: string
+          postal_code?: string | null
+          type?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "b2b_sites_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "b2b_sites_partner_id_fkey"
+            columns: ["partner_id"]
+            isOneToOne: false
+            referencedRelation: "b2b_partners"
             referencedColumns: ["id"]
           },
         ]
@@ -1472,9 +1786,12 @@ export type Database = {
           affiliate_id: string | null
           arrived_at: string | null
           b2b_invoice_id: string | null
+          b2b_note: string | null
           b2b_order_reference: string | null
           b2b_partner_id: string | null
           b2b_price_cap: number | null
+          b2b_report: string | null
+          b2b_site_id: string | null
           billing_mode: string | null
           billing_type: string
           campaign_code: string | null
@@ -1553,9 +1870,12 @@ export type Database = {
           affiliate_id?: string | null
           arrived_at?: string | null
           b2b_invoice_id?: string | null
+          b2b_note?: string | null
           b2b_order_reference?: string | null
           b2b_partner_id?: string | null
           b2b_price_cap?: number | null
+          b2b_report?: string | null
+          b2b_site_id?: string | null
           billing_mode?: string | null
           billing_type?: string
           campaign_code?: string | null
@@ -1633,9 +1953,12 @@ export type Database = {
           affiliate_id?: string | null
           arrived_at?: string | null
           b2b_invoice_id?: string | null
+          b2b_note?: string | null
           b2b_order_reference?: string | null
           b2b_partner_id?: string | null
           b2b_price_cap?: number | null
+          b2b_report?: string | null
+          b2b_site_id?: string | null
           billing_mode?: string | null
           billing_type?: string
           campaign_code?: string | null
@@ -1733,6 +2056,13 @@ export type Database = {
             columns: ["b2b_partner_id"]
             isOneToOne: false
             referencedRelation: "b2b_partners"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "interventions_b2b_site_id_fkey"
+            columns: ["b2b_site_id"]
+            isOneToOne: false
+            referencedRelation: "b2b_sites"
             referencedColumns: ["id"]
           },
           {
@@ -3656,6 +3986,10 @@ export type Database = {
           technician_first_name: string
           tracking_code: string
         }[]
+      }
+      update_b2b_intervention_note: {
+        Args: { _intervention_id: string; _note: string }
+        Returns: boolean
       }
       validate_technician_qualification: {
         Args: { p_application_id: string }
