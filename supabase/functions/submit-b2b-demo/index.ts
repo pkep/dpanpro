@@ -1,6 +1,14 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { generateB2bReference } from "../_shared/b2b-reference.ts";
+import { sendResendEmail } from "../_shared/email-send.ts";
+import { resolveB2bRecipients } from "../_shared/b2b-recipients.ts";
+import { createCalendlyInvitee, formatCalendlyDate } from "../_shared/calendly-api.ts";
+import {
+  buildB2bDemoConfirmationEmail,
+  buildB2bDemoRequestEmail,
+  buildB2bDemoScheduledEmail,
+} from "../_shared/email-templates/b2b-public.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -37,6 +45,8 @@ serve(async (req) => {
     const format = clean(body.format) || "visio";
     const objectives = clean(body.objectives);
     const consent = body.consent === true || body.consent === "true";
+    const startTimeInput = clean(body.startTime);
+    const timezone = clean(body.timezone) || "Europe/Paris";
 
     if (!firstName || !lastName) return json({ error: "Nom complet requis" }, 400);
     if (!company) return json({ error: "Société requise" }, 400);
@@ -62,7 +72,34 @@ serve(async (req) => {
       ? (settingsMap.get("b2b_demo_calendly_url") || null)
       : null;
 
+    let scheduledAt: string | null = null;
+    let scheduledTimezone: string | null = null;
+    let eventUri: string | null = null;
+    let inviteeUri: string | null = null;
+    let calendarUrl: string | null = null;
+
+    if (calendlyUrl) {
+      if (!startTimeInput) return json({ error: "Veuillez choisir un créneau" }, 400);
+      const parsed = new Date(startTimeInput);
+      if (Number.isNaN(parsed.getTime())) return json({ error: "Créneau invalide" }, 400);
+      if (parsed.getTime() <= Date.now()) return json({ error: "Ce créneau est déjà passé" }, 400);
+
+      const booking = await createCalendlyInvitee(calendlyUrl, {
+        startTime: parsed.toISOString(),
+        timezone,
+        email,
+        firstName,
+        lastName,
+      });
+      scheduledAt = booking.scheduledAt;
+      scheduledTimezone = booking.timezone;
+      eventUri = booking.eventUri;
+      inviteeUri = booking.inviteeUri;
+      calendarUrl = booking.calendarUrl;
+    }
+
     const reference = generateB2bReference("DEMO");
+    const status = calendlyUrl ? "planifie" : "nouveau";
     const { error: insertError } = await supabase
       .from("b2b_demo_requests")
       .insert({
@@ -77,15 +114,106 @@ serve(async (req) => {
         format,
         objectives,
         consent,
-        status: calendlyUrl ? "en_attente_creneau" : "nouveau",
+        status,
+        scheduled_at: scheduledAt,
+        scheduled_timezone: scheduledTimezone,
+        calendly_event_uri: eventUri,
+        calendly_invitee_uri: inviteeUri,
+        calendar_url: calendarUrl,
       });
     if (insertError) throw insertError;
 
-    // Aucun email ici : ils sont envoyés par le webhook Calendly uniquement
-    // après réservation du créneau (avec date et heure).
-    return json({ success: true, reference, schedulingRequired: Boolean(calendlyUrl), calendlyUrl });
+    let emailOk = false;
+    let emailError: string | null = null;
+
+    if (calendlyUrl && scheduledAt) {
+      const formattedDate = formatCalendlyDate(scheduledAt, scheduledTimezone || timezone);
+      const internalEmail = buildB2bDemoRequestEmail({
+        reference,
+        firstName,
+        lastName,
+        company,
+        email,
+        phone,
+        siret,
+        teamSize,
+        format,
+        objectives,
+        scheduledLabel: formattedDate,
+      });
+      const recipients = await resolveB2bRecipients(supabase, "demo", "B2B_DEMO_EMAILS");
+      const internalSent = await sendResendEmail({
+        to: recipients,
+        subject: internalEmail.subject,
+        html: internalEmail.html,
+        replyTo: email,
+      });
+      const scheduledEmail = buildB2bDemoScheduledEmail({
+        reference,
+        firstName,
+        scheduledAt,
+        timezone: scheduledTimezone || timezone,
+        format,
+        calendarUrl,
+      });
+      const prospectSent = await sendResendEmail({
+        to: [email],
+        subject: scheduledEmail.subject,
+        html: scheduledEmail.html,
+      });
+      emailOk = internalSent.ok && prospectSent.ok;
+      emailError = [internalSent.error, prospectSent.error].filter(Boolean).join("; ") || null;
+    } else if (!calendlyUrl) {
+      const internalEmail = buildB2bDemoRequestEmail({
+        reference,
+        firstName,
+        lastName,
+        company,
+        email,
+        phone,
+        siret,
+        teamSize,
+        format,
+        objectives,
+      });
+      const recipients = await resolveB2bRecipients(supabase, "demo", "B2B_DEMO_EMAILS");
+      const internalSent = await sendResendEmail({
+        to: recipients,
+        subject: internalEmail.subject,
+        html: internalEmail.html,
+        replyTo: email,
+      });
+      const confirmation = buildB2bDemoConfirmationEmail({ reference, firstName, calendlyUrl: null });
+      const confirmationSent = await sendResendEmail({
+        to: [email],
+        subject: confirmation.subject,
+        html: confirmation.html,
+      });
+      emailOk = internalSent.ok && confirmationSent.ok;
+      emailError = [internalSent.error, confirmationSent.error].filter(Boolean).join("; ") || null;
+    }
+
+    await supabase
+      .from("b2b_demo_requests")
+      .update({
+        email_status: emailOk ? "sent" : "failed",
+        email_sent_at: emailOk ? new Date().toISOString() : null,
+        email_error: emailOk ? null : emailError,
+      })
+      .eq("reference", reference);
+
+    return json({
+      success: true,
+      reference,
+      schedulingRequired: Boolean(calendlyUrl),
+      calendlyUrl,
+      status,
+      scheduledAt,
+      scheduledTimezone,
+      calendarUrl,
+    });
   } catch (error) {
     console.error("submit-b2b-demo error:", error);
-    return json({ error: error instanceof Error ? error.message : "Erreur interne" }, 500);
+    return json({ error: error instanceof Error ? error.message : "Erreur interne" }, 502);
   }
 });

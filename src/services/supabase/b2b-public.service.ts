@@ -5,6 +5,7 @@ import type {
   B2bContactSubmission,
   B2bDemoSubmission,
   B2bDemoConfig,
+  B2bDemoAvailability,
   B2bDemoStatus,
 } from '@/services/interfaces/b2b.interface';
 
@@ -23,14 +24,23 @@ export const supabaseB2bPublicService: IB2bPublicService = {
   },
 
   submitDemo(input: B2bDemoSubmission) {
-    return invokeFunction<{ reference: string; schedulingRequired: boolean; calendlyUrl: string | null }>(
-      'submit-b2b-demo',
-      { ...input },
-    );
+    return invokeFunction<{
+      reference: string;
+      schedulingRequired: boolean;
+      calendlyUrl: string | null;
+      status?: string;
+      scheduledAt?: string | null;
+      scheduledTimezone?: string | null;
+      calendarUrl?: string | null;
+    }>('submit-b2b-demo', { ...input });
   },
 
   getDemoConfig() {
     return invokeFunction<B2bDemoConfig>('b2b-demo-config');
+  },
+
+  getDemoAvailability() {
+    return invokeFunction<B2bDemoAvailability>('b2b-demo-availability');
   },
 
   getDemoStatus(reference: string) {

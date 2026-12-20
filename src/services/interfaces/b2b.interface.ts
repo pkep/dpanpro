@@ -376,11 +376,34 @@ export interface B2bDemoSubmission {
   format: 'visio' | 'site' | 'telephone';
   objectives: string;
   consent: boolean;
+  startTime?: string;
+  timezone?: string;
+}
+
+export interface B2bDemoAvailabilitySlot {
+  startTime: string;
+  schedulingUrl?: string;
+}
+
+export interface B2bDemoAvailability {
+  enabled: boolean;
+  eventTypeName: string | null;
+  durationMinutes: number;
+  slots: B2bDemoAvailabilitySlot[];
 }
 
 export interface IB2bPublicService {
   submitContact(input: B2bContactSubmission): Promise<{ reference: string }>;
-  submitDemo(input: B2bDemoSubmission): Promise<{ reference: string; schedulingRequired: boolean; calendlyUrl: string | null }>;
+  submitDemo(input: B2bDemoSubmission): Promise<{
+    reference: string;
+    schedulingRequired: boolean;
+    calendlyUrl: string | null;
+    status?: string;
+    scheduledAt?: string | null;
+    scheduledTimezone?: string | null;
+    calendarUrl?: string | null;
+  }>;
   getDemoConfig(): Promise<B2bDemoConfig>;
+  getDemoAvailability(): Promise<B2bDemoAvailability>;
   getDemoStatus(reference: string): Promise<B2bDemoStatus>;
 }

@@ -4,6 +4,7 @@ import type {
   B2bContactSubmission,
   B2bDemoSubmission,
   B2bDemoConfig,
+  B2bDemoAvailability,
   B2bDemoStatus,
 } from '@/services/interfaces/b2b.interface';
 
@@ -12,12 +13,24 @@ export class SpringB2bPublicService implements IB2bPublicService {
     return springHttp.post<{ reference: string }>('/public/b2b-contact', input);
   }
 
-  submitDemo(input: B2bDemoSubmission): Promise<{ reference: string; schedulingRequired: boolean; calendlyUrl: string | null }> {
+  submitDemo(input: B2bDemoSubmission): Promise<{
+    reference: string;
+    schedulingRequired: boolean;
+    calendlyUrl: string | null;
+    status?: string;
+    scheduledAt?: string | null;
+    scheduledTimezone?: string | null;
+    calendarUrl?: string | null;
+  }> {
     return springHttp.post('/public/b2b-demo', input);
   }
 
   getDemoConfig(): Promise<B2bDemoConfig> {
     return springHttp.get<B2bDemoConfig>('/public/b2b-demo-config');
+  }
+
+  getDemoAvailability(): Promise<B2bDemoAvailability> {
+    return springHttp.get<B2bDemoAvailability>('/public/b2b-demo-availability');
   }
 
   getDemoStatus(reference: string): Promise<B2bDemoStatus> {

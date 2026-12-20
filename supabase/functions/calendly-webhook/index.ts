@@ -107,7 +107,7 @@ serve(async (req) => {
   if (inviteeUri) {
     const { data, error } = await supabase
       .from("b2b_demo_requests")
-      .select("id, reference, first_name, last_name, company, email, phone, siret, team_size, format, objectives")
+      .select("id, reference, first_name, last_name, company, email, phone, siret, team_size, format, objectives, status, scheduled_at")
       .eq("calendly_invitee_uri", inviteeUri)
       .maybeSingle();
     if (error) throw error;
@@ -117,7 +117,7 @@ serve(async (req) => {
   if (!requestRow && referenceCandidate) {
     const { data, error } = await supabase
       .from("b2b_demo_requests")
-      .select("id, reference, first_name, last_name, company, email, phone, siret, team_size, format, objectives")
+      .select("id, reference, first_name, last_name, company, email, phone, siret, team_size, format, objectives, status, scheduled_at")
       .eq("reference", referenceCandidate)
       .maybeSingle();
     if (error) throw error;
@@ -127,7 +127,7 @@ serve(async (req) => {
   if (!requestRow && inviteeEmail) {
     let query = supabase
       .from("b2b_demo_requests")
-      .select("id, reference, first_name, last_name, company, email, phone, siret, team_size, format, objectives")
+      .select("id, reference, first_name, last_name, company, email, phone, siret, team_size, format, objectives, status, scheduled_at")
       .ilike("email", inviteeEmail)
       .order("created_at", { ascending: false })
       .limit(1);
@@ -168,7 +168,7 @@ serve(async (req) => {
     .eq("id", requestRow.id);
   if (updateError) throw updateError;
 
-  if (event === "invitee.created" && requestRow.email && startTime) {
+  if (event === "invitee.created" && requestRow.email && startTime && !requestRow.scheduled_at) {
     const formattedDate = new Intl.DateTimeFormat("fr-FR", {
       dateStyle: "full",
       timeStyle: "short",
