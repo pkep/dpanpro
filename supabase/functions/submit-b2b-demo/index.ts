@@ -1,12 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { sendResendEmail } from "../_shared/email-send.ts";
-import { resolveB2bRecipients } from "../_shared/b2b-recipients.ts";
 import { generateB2bReference } from "../_shared/b2b-reference.ts";
-import {
-  buildB2bDemoConfirmationEmail,
-  buildB2bDemoRequestEmail,
-} from "../_shared/email-templates/b2b-public.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -87,48 +81,8 @@ serve(async (req) => {
       });
     if (insertError) throw insertError;
 
-    const recipients = await resolveB2bRecipients(supabase, "demo", "B2B_DEMO_EMAILS");
-    const internal = buildB2bDemoRequestEmail({
-      reference,
-      firstName,
-      lastName,
-      company,
-      email,
-      phone,
-      siret,
-      teamSize,
-      format,
-      objectives,
-    });
-    const internalResult = await sendResendEmail({
-      to: recipients,
-      subject: internal.subject,
-      html: internal.html,
-      replyTo: email,
-    });
-
-    const confirmation = buildB2bDemoConfirmationEmail({
-      reference,
-      firstName,
-      calendlyUrl,
-    });
-    const confirmationResult = await sendResendEmail({
-      to: [email],
-      subject: confirmation.subject,
-      html: confirmation.html,
-    });
-
-    const emailOk = internalResult.ok && confirmationResult.ok;
-    const errors = [internalResult.error, confirmationResult.error].filter(Boolean).join("; ");
-    await supabase
-      .from("b2b_demo_requests")
-      .update({
-        email_status: emailOk ? "sent" : "failed",
-        email_sent_at: emailOk ? new Date().toISOString() : null,
-        email_error: emailOk ? null : errors,
-      })
-      .eq("reference", reference);
-
+    // Aucun email ici : ils sont envoyés par le webhook Calendly uniquement
+    // après réservation du créneau (avec date et heure).
     return json({ success: true, reference, schedulingRequired: Boolean(calendlyUrl), calendlyUrl });
   } catch (error) {
     console.error("submit-b2b-demo error:", error);

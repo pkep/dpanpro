@@ -89,6 +89,7 @@ export interface B2bDemoRequestData {
   siret: string;
   teamSize?: string | null;
   format: string;
+  scheduledLabel?: string | null;
   objectives: string;
 }
 
@@ -103,18 +104,22 @@ export function buildB2bDemoRequestEmail(
 ): { subject: string; html: string } {
   const name = `${data.firstName} ${data.lastName}`.trim();
   const formatLabel = FORMAT_LABELS[data.format] ?? data.format;
+  const rows = [
+    { label: "Référence", value: data.reference },
+    { label: "Nom", value: name },
+    { label: "Société", value: data.company },
+    { label: "Email", value: data.email },
+    { label: "Téléphone", value: data.phone || "—" },
+    { label: "SIRET", value: data.siret },
+    { label: "Taille équipe", value: data.teamSize || "—" },
+    { label: "Format", value: formatLabel },
+  ];
+  if (data.scheduledLabel) rows.push({ label: "Créneau réservé", value: data.scheduledLabel });
   const bodyContent = [
-    paragraph("Une nouvelle demande de démo B2B a été reçue."),
-    infoTable([
-      { label: "Référence", value: data.reference },
-      { label: "Nom", value: name },
-      { label: "Société", value: data.company },
-      { label: "Email", value: data.email },
-      { label: "Téléphone", value: data.phone || "—" },
-      { label: "SIRET", value: data.siret },
-      { label: "Taille équipe", value: data.teamSize || "—" },
-      { label: "Format", value: formatLabel },
-    ]),
+    paragraph(data.scheduledLabel
+      ? "Une demande de démo B2B a été réservée sur Calendly."
+      : "Une nouvelle demande de démo B2B a été reçue."),
+    infoTable(rows),
     `<div style="background:#F4F6F1;border-left:6px solid #0C7356;border-radius:14px;padding:20px 22px;margin:22px 0;">
       <p style="margin:0 0 8px 0;font-size:13px;font-weight:700;letter-spacing:0.6px;color:#0C7356;text-transform:uppercase;">Objectifs</p>
       <p style="margin:0;font-size:15px;line-height:24px;color:#3A4A47;white-space:pre-wrap;">${data.objectives}</p>
@@ -146,7 +151,7 @@ export function buildB2bDemoConfirmationEmail(data: {
     data.calendlyUrl
       ? paragraph("Choisissez dès maintenant votre créneau de démo en ligne :") + button("Choisir mon créneau", data.calendlyUrl)
       : paragraph("L’équipe commerciale vous contactera sous 24 h ouvrées pour convenir d’un créneau."),
-    notice("Démonstration de 30 minutes, sans engagement, adaptée à votre activité.", "green"),
+    notice("Démonstration d’1 h, sans engagement, adaptée à votre activité.", "green"),
     signoff(),
   ].join("");
   return {
@@ -182,7 +187,7 @@ export function buildB2bDemoScheduledEmail(data: {
       { label: "Référence", value: data.reference },
       { label: "Date et heure", value: formatted },
       { label: "Format", value: FORMAT_LABELS[data.format] ?? data.format },
-      { label: "Durée", value: "30 minutes" },
+      { label: "Durée", value: "1 h" },
       { label: "Interlocuteur", value: "Équipe commerciale Dépan.Pro" },
     ]),
     data.calendarUrl ? button("Ajouter au calendrier", data.calendarUrl) : "",

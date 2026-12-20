@@ -2,7 +2,8 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verifyCalendlySignature } from "../_shared/calendly-signature.ts";
 import { sendResendEmail } from "../_shared/email-send.ts";
-import { buildB2bDemoScheduledEmail } from "../_shared/email-templates/b2b-public.ts";
+import { resolveB2bRecipients } from "../_shared/b2b-recipients.ts";
+import { buildB2bDemoRequestEmail, buildB2bDemoScheduledEmail } from "../_shared/email-templates/b2b-public.ts";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -101,12 +102,12 @@ serve(async (req) => {
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
 
-  let requestRow: { id: string; reference: string; first_name?: string | null; email?: string | null; format?: string | null } | null = null;
+  let requestRow: Record<string, any> | null = null;
 
   if (inviteeUri) {
     const { data, error } = await supabase
       .from("b2b_demo_requests")
-      .select("id, reference, first_name, email, format")
+      .select("id, reference, first_name, last_name, company, email, phone, siret, team_size, format, objectives")
       .eq("calendly_invitee_uri", inviteeUri)
       .maybeSingle();
     if (error) throw error;
@@ -116,7 +117,7 @@ serve(async (req) => {
   if (!requestRow && referenceCandidate) {
     const { data, error } = await supabase
       .from("b2b_demo_requests")
-      .select("id, reference, first_name, email, format")
+      .select("id, reference, first_name, last_name, company, email, phone, siret, team_size, format, objectives")
       .eq("reference", referenceCandidate)
       .maybeSingle();
     if (error) throw error;
@@ -126,7 +127,7 @@ serve(async (req) => {
   if (!requestRow && inviteeEmail) {
     let query = supabase
       .from("b2b_demo_requests")
-      .select("id, reference, first_name, email, format")
+      .select("id, reference, first_name, last_name, company, email, phone, siret, team_size, format, objectives")
       .ilike("email", inviteeEmail)
       .order("created_at", { ascending: false })
       .limit(1);
@@ -168,6 +169,33 @@ serve(async (req) => {
   if (updateError) throw updateError;
 
   if (event === "invitee.created" && requestRow.email && startTime) {
+    const formattedDate = new Intl.DateTimeFormat("fr-FR", {
+      dateStyle: "full",
+      timeStyle: "short",
+      timeZone: timezone || "Europe/Paris",
+    }).format(new Date(startTime));
+
+    const internalEmail = buildB2bDemoRequestEmail({
+      reference: requestRow.reference,
+      firstName: requestRow.first_name || "",
+      lastName: requestRow.last_name || "",
+      company: requestRow.company || "",
+      email: requestRow.email,
+      phone: requestRow.phone || null,
+      siret: requestRow.siret || "",
+      teamSize: requestRow.team_size || null,
+      format: requestRow.format || "visio",
+      objectives: requestRow.objectives || "",
+      scheduledLabel: formattedDate,
+    });
+    const recipients = await resolveB2bRecipients(supabase, "demo", "B2B_DEMO_EMAILS");
+    const internalSent = await sendResendEmail({
+      to: recipients,
+      subject: internalEmail.subject,
+      html: internalEmail.html,
+      replyTo: requestRow.email,
+    });
+
     const scheduledEmail = buildB2bDemoScheduledEmail({
       reference: requestRow.reference,
       firstName: requestRow.first_name || "Madame, Monsieur",
@@ -181,12 +209,14 @@ serve(async (req) => {
       subject: scheduledEmail.subject,
       html: scheduledEmail.html,
     });
+    const emailOk = internalSent.ok && sent.ok;
+    const errors = [internalSent.error, sent.error].filter(Boolean).join("; ");
     await supabase
       .from("b2b_demo_requests")
       .update({
-        email_status: sent.ok ? "sent" : "failed",
-        email_sent_at: sent.ok ? new Date().toISOString() : null,
-        email_error: sent.ok ? null : sent.error,
+        email_status: emailOk ? "sent" : "failed",
+        email_sent_at: emailOk ? new Date().toISOString() : null,
+        email_error: emailOk ? null : errors,
       })
       .eq("id", requestRow.id);
   }
