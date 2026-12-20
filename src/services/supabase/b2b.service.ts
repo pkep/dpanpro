@@ -52,6 +52,35 @@ const mapLine = (r: Record<string, unknown>): B2bInvoiceLine => ({
   details: (r.details as B2bInvoiceLine['details']) ?? undefined,
 });
 
+// Complète les lignes avec les informations de l'intervention liée (code de suivi,
+// catégorie, statut) quand la ligne enregistrée ne les porte pas. Les valeurs déjà
+// enregistrées sur la ligne sont conservées ; un échec de lecture renvoie les lignes telles quelles.
+const enrichInvoiceLines = async (lines: B2bInvoiceLine[]): Promise<B2bInvoiceLine[]> => {
+  const ids = [...new Set(lines.map((l) => l.interventionId).filter((id): id is string => Boolean(id)))];
+  if (!ids.length) return lines;
+  const { data, error } = await db
+    .from('interventions')
+    .select('id, tracking_code, category, status')
+    .in('id', ids);
+  if (error || !data) return lines;
+  const byId = new Map<string, Record<string, unknown>>(
+    (data as Record<string, unknown>[]).map((r) => [String(r.id), r]),
+  );
+  return lines.map((line) => {
+    const row = line.interventionId ? byId.get(line.interventionId) : undefined;
+    if (!row) return line;
+    return {
+      ...line,
+      details: {
+        ...line.details,
+        trackingCode: line.details?.trackingCode ?? (row.tracking_code as string) ?? null,
+        category: line.details?.category ?? (row.category as string) ?? null,
+        interventionStatus: line.details?.interventionStatus ?? (row.status as string) ?? null,
+      },
+    };
+  });
+};
+
 const computeDueDate = (periodStart: string | null, periodEnd: string | null): string | null => {
   const base = periodEnd || periodStart;
   if (!base) return null;

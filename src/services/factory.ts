@@ -45,7 +45,7 @@ import { questionnaireService as supabaseQuestionnaireService } from '@/services
 import { invoiceService as supabaseInvoiceService } from '@/services/components/invoice/invoice.service';
 import { storageService as supabaseStorageService } from '@/services/components/utils/storage/storage.service';
 import { affiliateService as supabaseAffiliateService } from '@/services/supabase/affiliate.service';
-import { siteStatsService as supabaseSiteStatsService } from '@/services/supabase/site-stats.service';
+import { supabaseSiteStatsService } from '@/services/supabase/site-stats.service';
 import { b2bService as supabaseB2bService } from '@/services/supabase/b2b.service';
 import { supabaseB2bPublicService } from '@/services/supabase/b2b-public.service';
 
