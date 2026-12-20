@@ -1,4 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
+import { toExplicitEdgeError } from '@/lib/edgeFunctionError';
 import type {
   IB2bPublicService,
   B2bContactSubmission,
@@ -9,20 +10,7 @@ import type {
 
 async function invokeFunction<T>(name: string, body?: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke(name, { body });
-  if (error) {
-    const response = (error as { context?: Response }).context;
-    if (response) {
-      try {
-        const parsed = await response.json() as { error?: string };
-        if (parsed?.error) throw new Error(parsed.error);
-      } catch (parseError) {
-        if (parseError instanceof Error && parseError.message !== 'Unexpected end of JSON input') {
-          throw parseError;
-        }
-      }
-    }
-    throw error;
-  }
+  if (error) throw await toExplicitEdgeError(error);
   if (data && typeof data === 'object' && 'error' in data && (data as { error?: string }).error) {
     throw new Error((data as { error: string }).error);
   }

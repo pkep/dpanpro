@@ -3,27 +3,21 @@ import { parseEmailList } from "./email-send.ts";
 
 export async function resolveB2bRecipients(
   supabase: SupabaseClient,
-  action: string,
+  action: "contact" | "demo",
   envFallback: string,
 ): Promise<string[]> {
   const emails = new Set<string>();
 
   try {
     const { data } = await supabase
-      .from("action_notification_recipients")
+      .from("b2b_notification_recipients")
       .select("email")
-      .eq("action", action)
-      .maybeSingle();
-    const list = (data?.email ?? []) as unknown;
-    if (Array.isArray(list)) {
-      for (const value of list) {
-        if (typeof value === "string" && value.trim()) emails.add(value.trim());
-      }
-    } else if (typeof list === "string") {
-      for (const value of parseEmailList(list)) emails.add(value);
+      .eq("action", action);
+    for (const row of (data ?? []) as Array<{ email?: string }>) {
+      if (typeof row.email === "string" && row.email.trim()) emails.add(row.email.trim());
     }
   } catch (error) {
-    console.warn("[b2b-recipients] lecture action_notification_recipients échouée", error);
+    console.warn("[b2b-recipients] lecture b2b_notification_recipients échouée", error);
   }
 
   for (const value of parseEmailList(Deno.env.get(envFallback))) emails.add(value);

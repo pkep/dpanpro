@@ -245,6 +245,13 @@ export interface B2bDashboardData {
   }>;
 }
 
+export interface B2bNotificationRecipient {
+  id: string;
+  action: 'contact' | 'demo';
+  email: string;
+  createdAt?: string;
+}
+
 export interface B2bSecuritySettings {
   contactEmail: string | null;
   resetEmailEnabled: boolean;
@@ -314,6 +321,7 @@ export interface IB2bService {
   getMyInterventionDetail(interventionId: string): Promise<B2bInterventionDetail>;
   updateMyInterventionNote(interventionId: string, note: string): Promise<B2bInterventionDetail>;
   getMySites(userId: string): Promise<B2bSite[]>;
+  getSitesByPartner(partnerId: string): Promise<B2bSite[]>;
   createMySite(userId: string, input: B2bSiteInput): Promise<B2bSite>;
   updateMySite(userId: string, id: string, input: B2bSiteInput): Promise<B2bSite>;
   deleteMySite(userId: string, id: string): Promise<void>;
@@ -323,6 +331,12 @@ export interface IB2bService {
   toggleResetEmail(enabled: boolean): Promise<B2bSecuritySettings>;
   requestEmailChange(newEmail: string): Promise<{ sent: boolean; expiresAt: string }>;
   confirmEmailChange(code: string): Promise<{ contactEmail: string }>;
+
+  // Admin/manager — destinataires emails internes B2B
+  getNotificationRecipients(): Promise<B2bNotificationRecipient[]>;
+  addNotificationRecipient(action: 'contact' | 'demo', email: string): Promise<B2bNotificationRecipient>;
+  updateNotificationRecipient(id: string, email: string): Promise<B2bNotificationRecipient>;
+  deleteNotificationRecipient(id: string): Promise<void>;
 }
 
 export interface B2bDemoConfig {

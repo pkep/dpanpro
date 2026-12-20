@@ -32,7 +32,7 @@ export function buildB2bContactRequestEmail(
       { label: "Type de demande", value: typeLabel },
       { label: "Nom", value: name },
       { label: "Société", value: data.company || "—" },
-      { label: "Email", value: `<a href="mailto:${data.email}" style="color:#0C7356;">${data.email}</a>` },
+      { label: "Email", value: data.email },
       { label: "Téléphone", value: data.phone || "—" },
     ]),
     `<div style="background:#F4F6F1;border-left:6px solid #0C7356;border-radius:14px;padding:20px 22px;margin:22px 0;">
@@ -42,8 +42,9 @@ export function buildB2bContactRequestEmail(
     paragraph(`Répondre directement à cet email pour contacter ${name} (${data.email}).`),
   ].join("");
 
+  const companyOrName = (data.company || '').trim() || name;
   return {
-    subject: `Depan.Pro: [Contact B2B] ${typeLabel} — ${name} (${data.reference})`,
+    subject: `Depan.Pro: [Contact B2B] ${typeLabel} — ${companyOrName} (${data.reference})`,
     html: wrapInBaseLayout({
       headerTitle: "Nouvelle demande de contact B2B",
       headerSubtitle: `${typeLabel} — ${data.reference}`,
@@ -64,7 +65,7 @@ export function buildB2bContactConfirmationEmail(data: {
       { label: "Statut", value: "Reçue" },
       { label: "Délai de réponse", value: "Sous 24 h ouvrées" },
     ]),
-    notice("Urgences traitées en priorité. Un interlocuteur identifié suivra votre demande.", "green"),
+    notice("Un interlocuteur identifié suivra votre demande.", "green"),
     paragraph("Pour ajouter une information, répondez directement à cet email."),
     signoff(),
   ].join("");
@@ -108,7 +109,7 @@ export function buildB2bDemoRequestEmail(
       { label: "Référence", value: data.reference },
       { label: "Nom", value: name },
       { label: "Société", value: data.company },
-      { label: "Email", value: `<a href="mailto:${data.email}" style="color:#0C7356;">${data.email}</a>` },
+      { label: "Email", value: data.email },
       { label: "Téléphone", value: data.phone || "—" },
       { label: "SIRET", value: data.siret },
       { label: "Taille équipe", value: data.teamSize || "—" },

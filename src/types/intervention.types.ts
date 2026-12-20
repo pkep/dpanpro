@@ -89,6 +89,7 @@ export interface Intervention {
   clientLastName?: string | null;
   /** Référence de commande du système du partenaire B2B. */
   b2bOrderReference?: string | null;
+  b2bSiteId?: string | null;
   /** Plafond de prix B2B (TTC) — contrôle avec marge (voir lib/b2bPriceCap). */
   b2bPriceCap?: number | null;
   /** Entreprise de construction (BTP) : TVA B2B en autoliquidation (0 %). */
@@ -123,6 +124,7 @@ export interface InterventionFormData {
   clientFirstName?: string;
   clientLastName?: string;
   b2bOrderReference?: string;
+  b2bSiteId?: string | null;
   /** Plafond de prix B2B (TTC) à la création. */
   b2bPriceCap?: number;
 }
@@ -160,6 +162,8 @@ export interface UpdateInterventionPayload {
   prixMin?: number | null;
   prixMax?: number | null;
   questionnaireAnswers?: string[] | null;
+  b2bSiteId?: string | null;
+  clearB2bSite?: boolean;
   expectedUpdatedAt?: string;
 }
 

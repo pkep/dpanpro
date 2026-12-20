@@ -341,6 +341,8 @@ class SupabaseInterventionsService implements IInterventionsService {
     if (payload.prixMin !== undefined) updates.prix_min = payload.prixMin;
     if (payload.prixMax !== undefined) updates.prix_max = payload.prixMax;
     if (payload.questionnaireAnswers !== undefined) updates.questionnaire_answers = payload.questionnaireAnswers;
+    if (payload.clearB2bSite) updates.b2b_site_id = null;
+    else if (payload.b2bSiteId !== undefined) updates.b2b_site_id = payload.b2bSiteId;
 
     const { error } = await supabase
       .from('interventions')
@@ -1123,6 +1125,7 @@ async updateEstimatedPrice(interventionId: string, estimatedPrice: number): Prom
       clientFirstName: data.client_first_name,
       clientLastName: data.client_last_name,
       b2bOrderReference: data.b2b_order_reference,
+      b2bSiteId: (data as unknown as { b2b_site_id?: string | null }).b2b_site_id ?? null,
       b2bPriceCap: (data as unknown as { b2b_price_cap?: number | null }).b2b_price_cap ?? null,
       b2bConstructionCompany: b2bPartner?.construction_company === true,
       b2bContactFirstName: b2bPartner?.contact_firstname ?? null,

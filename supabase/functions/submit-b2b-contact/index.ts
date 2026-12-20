@@ -77,7 +77,7 @@ serve(async (req) => {
       });
     if (insertError) throw insertError;
 
-    const recipients = await resolveB2bRecipients(supabase, "b2b-contact-request", "B2B_CONTACT_EMAILS");
+    const recipients = await resolveB2bRecipients(supabase, "contact", "B2B_CONTACT_EMAILS");
     const internal = buildB2bContactRequestEmail({
       reference,
       requestType,

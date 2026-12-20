@@ -66,6 +66,7 @@ export function buildInterventionInsertData(
     insertData.billing_type = 'b2b';
     insertData.b2b_partner_id = formData.b2bPartnerId || null;
     insertData.b2b_order_reference = formData.b2bOrderReference || null;
+    insertData.b2b_site_id = formData.b2bSiteId || null;
     if (formData.b2bPriceCap != null) insertData.b2b_price_cap = formData.b2bPriceCap;
   }
 

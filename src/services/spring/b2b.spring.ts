@@ -4,6 +4,7 @@ import type {
   B2bPortalIntervention, B2bPortalFilters, B2bInterventionInput, B2bAccessCredentials,
   B2bMonthlyGenerationResult, B2bSite, B2bSiteInput, B2bDashboardData,
   B2bInterventionDetail, B2bSecuritySettings, B2bInvoicePaymentIntent,
+  B2bNotificationRecipient,
 } from '@/services/interfaces/b2b.interface';
 
 export class SpringB2bService implements IB2bService {
@@ -126,6 +127,10 @@ export class SpringB2bService implements IB2bService {
     return springHttp.get<B2bSite[]>('/b2b/me/sites');
   }
 
+  getSitesByPartner(partnerId: string): Promise<B2bSite[]> {
+    return springHttp.get<B2bSite[]>(`/b2b-partners/${partnerId}/sites`);
+  }
+
   createMySite(_userId: string, input: B2bSiteInput): Promise<B2bSite> {
     return springHttp.post<B2bSite>('/b2b/me/sites', input);
   }
@@ -160,6 +165,22 @@ export class SpringB2bService implements IB2bService {
 
   confirmEmailChange(code: string): Promise<{ contactEmail: string }> {
     return springHttp.post('/b2b/me/security/email-change/confirm', { code });
+  }
+
+  getNotificationRecipients(): Promise<B2bNotificationRecipient[]> {
+    return springHttp.get<B2bNotificationRecipient[]>('/b2b-notification-recipients');
+  }
+
+  addNotificationRecipient(action: 'contact' | 'demo', email: string): Promise<B2bNotificationRecipient> {
+    return springHttp.post<B2bNotificationRecipient>('/b2b-notification-recipients', { action, email });
+  }
+
+  updateNotificationRecipient(id: string, email: string): Promise<B2bNotificationRecipient> {
+    return springHttp.put<B2bNotificationRecipient>(`/b2b-notification-recipients/${id}`, { email });
+  }
+
+  async deleteNotificationRecipient(id: string): Promise<void> {
+    await springHttp.delete(`/b2b-notification-recipients/${id}`);
   }
 }
 

@@ -4,14 +4,24 @@ import type {
   B2bInvoice, B2bInvoiceLine, B2bPortalIntervention, B2bPortalFilters,
   B2bInterventionInput, B2bAccessCredentials, B2bMonthlyGenerationResult,
   B2bSite, B2bSiteInput, B2bDashboardData, B2bInterventionDetail,
-  B2bSecuritySettings, B2bInvoicePaymentIntent,
+  B2bSecuritySettings, B2bInvoicePaymentIntent, B2bNotificationRecipient,
 } from '@/services/interfaces/b2b.interface';
 import { geocodingService } from '@/services/components/geocoding/geocoding.service';
 import { recordInterventionStatusChange } from '@/services/supabase/intervention-history-status.service';
+import { toExplicitEdgeError } from '@/lib/edgeFunctionError';
 
 // Tables absentes des types Supabase générés tant que la migration V39 n'est pas régénérée.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
+
+async function edgeInvoke(name: string, options?: { body?: Record<string, unknown>; method?: string }) {
+  const { data, error } = await supabase.functions.invoke(name, options as never);
+  if (error) throw await toExplicitEdgeError(error);
+  if (data && typeof data === 'object' && 'error' in data && (data as { error?: string }).error) {
+    throw new Error((data as { error: string }).error);
+  }
+  return data;
+}
 
 const mapPartner = (r: Record<string, unknown>): B2bPartner => ({
   id: String(r.id),
@@ -41,35 +51,6 @@ const mapLine = (r: Record<string, unknown>): B2bInvoiceLine => ({
   amount: Number(r.amount ?? 0),
   details: (r.details as B2bInvoiceLine['details']) ?? undefined,
 });
-
-// Complète les lignes avec les informations de l'intervention liée (code de suivi,
-// catégorie, statut) quand la ligne enregistrée ne les porte pas. Les valeurs déjà
-// enregistrées sur la ligne sont conservées ; un échec de lecture renvoie les lignes telles quelles.
-const enrichInvoiceLines = async (lines: B2bInvoiceLine[]): Promise<B2bInvoiceLine[]> => {
-  const ids = [...new Set(lines.map((l) => l.interventionId).filter((id): id is string => Boolean(id)))];
-  if (!ids.length) return lines;
-  const { data, error } = await db
-    .from('interventions')
-    .select('id, tracking_code, category, status')
-    .in('id', ids);
-  if (error || !data) return lines;
-  const byId = new Map<string, Record<string, unknown>>(
-    (data as Record<string, unknown>[]).map((r) => [String(r.id), r]),
-  );
-  return lines.map((line) => {
-    const row = line.interventionId ? byId.get(line.interventionId) : undefined;
-    if (!row) return line;
-    return {
-      ...line,
-      details: {
-        ...line.details,
-        trackingCode: line.details?.trackingCode ?? (row.tracking_code as string) ?? null,
-        category: line.details?.category ?? (row.category as string) ?? null,
-        interventionStatus: line.details?.interventionStatus ?? (row.status as string) ?? null,
-      },
-    };
-  });
-};
 
 const computeDueDate = (periodStart: string | null, periodEnd: string | null): string | null => {
   const base = periodEnd || periodStart;
@@ -495,27 +476,17 @@ class SupabaseB2bService implements IB2bService {
   }
 
   async getMyDashboard(): Promise<B2bDashboardData> {
-    const { data, error } = await supabase.functions.invoke('b2b-dashboard');
-    if (error) throw error;
-    if (data?.error) throw new Error(data.error);
+    const data = await edgeInvoke('b2b-dashboard');
     return data as B2bDashboardData;
   }
 
   async getMyInterventionDetail(interventionId: string): Promise<B2bInterventionDetail> {
-    const { data, error } = await supabase.functions.invoke('b2b-intervention-detail', {
-      body: { interventionId },
-    });
-    if (error) throw error;
-    if (data?.error) throw new Error(data.error);
+    const data = await edgeInvoke('b2b-intervention-detail', { body: { interventionId } });
     return data as B2bInterventionDetail;
   }
 
   async updateMyInterventionNote(interventionId: string, note: string): Promise<B2bInterventionDetail> {
-    const { data, error } = await supabase.functions.invoke('b2b-intervention-detail', {
-      body: { interventionId, note },
-    });
-    if (error) throw error;
-    if (data?.error) throw new Error(data.error);
+    const data = await edgeInvoke('b2b-intervention-detail', { body: { interventionId, note } });
     return data as B2bInterventionDetail;
   }
 
@@ -542,6 +513,16 @@ class SupabaseB2bService implements IB2bService {
       counts.set(id, (counts.get(id) ?? 0) + 1);
     }
     return ((data || []) as Record<string, unknown>[]).map((r) => mapSite(r, counts.get(String(r.id)) ?? 0));
+  }
+
+  async getSitesByPartner(partnerId: string): Promise<B2bSite[]> {
+    const { data, error } = await db
+      .from('b2b_sites')
+      .select('*')
+      .eq('partner_id', partnerId)
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    return ((data || []) as Record<string, unknown>[]).map((r) => mapSite(r));
   }
 
   async createMySite(userId: string, input: B2bSiteInput): Promise<B2bSite> {
@@ -593,59 +574,98 @@ class SupabaseB2bService implements IB2bService {
   }
 
   async createInvoicePaymentIntent(invoiceId: string): Promise<B2bInvoicePaymentIntent> {
-    const { data, error } = await supabase.functions.invoke('create-b2b-invoice-payment-intent', {
-      body: { invoiceId },
-    });
-    if (error) throw error;
-    if (data?.error) throw new Error(data.error);
+    const data = await edgeInvoke('create-b2b-invoice-payment-intent', { body: { invoiceId } });
     return data as B2bInvoicePaymentIntent;
   }
 
   async confirmInvoicePayment(invoiceId: string, paymentIntentId: string): Promise<{ paid: boolean; paidAt?: string }> {
-    const { data, error } = await supabase.functions.invoke('confirm-b2b-invoice-payment', {
-      body: { invoiceId, paymentIntentId },
-    });
-    if (error) throw error;
-    if (data?.error) throw new Error(data.error);
+    const data = await edgeInvoke('confirm-b2b-invoice-payment', { body: { invoiceId, paymentIntentId } });
     return data as { paid: boolean; paidAt?: string };
   }
 
   async getMySecuritySettings(): Promise<B2bSecuritySettings> {
-    const { data, error } = await supabase.functions.invoke('b2b-security', { body: { action: 'get' } });
-    if (error) throw error;
-    if (data?.error) throw new Error(data.error);
+    const data = await edgeInvoke('b2b-security', { body: { action: 'get' } });
     return data as B2bSecuritySettings;
   }
 
   async toggleResetEmail(enabled: boolean): Promise<B2bSecuritySettings> {
-    const { data, error } = await supabase.functions.invoke('b2b-security', {
-      body: { action: 'toggle-reset-email', enabled },
-    });
-    if (error) throw error;
-    if (data?.error) throw new Error(data.error);
+    const data = await edgeInvoke('b2b-security', { body: { action: 'toggle-reset-email', enabled } });
     return data as B2bSecuritySettings;
   }
 
   async requestEmailChange(newEmail: string): Promise<{ sent: boolean; expiresAt: string }> {
-    const { data, error } = await supabase.functions.invoke('b2b-security', {
-      body: { action: 'request-email-change', newEmail },
-    });
-    if (error) throw error;
-    if (data?.error) throw new Error(data.error);
+    const data = await edgeInvoke('b2b-security', { body: { action: 'request-email-change', newEmail } });
     return data as { sent: boolean; expiresAt: string };
   }
 
   async confirmEmailChange(code: string): Promise<{ contactEmail: string }> {
-    const { data, error } = await supabase.functions.invoke('b2b-security', {
-      body: { action: 'confirm-email-change', code },
-    });
-    if (error) throw error;
-    if (data?.error) throw new Error(data.error);
+    const data = await edgeInvoke('b2b-security', { body: { action: 'confirm-email-change', code } });
     return data as { contactEmail: string };
   }
 
+  async getNotificationRecipients(): Promise<B2bNotificationRecipient[]> {
+    const { data, error } = await db
+      .from('b2b_notification_recipients')
+      .select('id, action, email, created_at')
+      .order('action', { ascending: true })
+      .order('email', { ascending: true });
+    if (error) throw error;
+    return ((data || []) as Array<Record<string, unknown>>).map((r) => ({
+      id: String(r.id),
+      action: (r.action as 'contact' | 'demo') ?? 'contact',
+      email: String(r.email ?? ''),
+      createdAt: (r.created_at as string) ?? undefined,
+    }));
+  }
+
+  async addNotificationRecipient(action: 'contact' | 'demo', email: string): Promise<B2bNotificationRecipient> {
+    const cleaned = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned)) throw new Error('Adresse email invalide');
+    const { data, error } = await db
+      .from('b2b_notification_recipients')
+      .insert({ action, email: cleaned })
+      .select('id, action, email, created_at')
+      .single();
+    if (error) {
+      if ((error as { code?: string }).code === '23505') throw new Error('Cet email est déjà destinataire pour cette action');
+      throw error;
+    }
+    return {
+      id: String((data as Record<string, unknown>).id),
+      action: (data as Record<string, unknown>).action as 'contact' | 'demo',
+      email: String((data as Record<string, unknown>).email ?? ''),
+      createdAt: (data as Record<string, unknown>).created_at as string | undefined,
+    };
+  }
+
+  async updateNotificationRecipient(id: string, email: string): Promise<B2bNotificationRecipient> {
+    const cleaned = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned)) throw new Error('Adresse email invalide');
+    const { data, error } = await db
+      .from('b2b_notification_recipients')
+      .update({ email: cleaned, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select('id, action, email, created_at')
+      .single();
+    if (error) {
+      if ((error as { code?: string }).code === '23505') throw new Error('Cet email est déjà destinataire pour cette action');
+      throw error;
+    }
+    return {
+      id: String((data as Record<string, unknown>).id),
+      action: (data as Record<string, unknown>).action as 'contact' | 'demo',
+      email: String((data as Record<string, unknown>).email ?? ''),
+      createdAt: (data as Record<string, unknown>).created_at as string | undefined,
+    };
+  }
+
+  async deleteNotificationRecipient(id: string): Promise<void> {
+    const { error } = await db.from('b2b_notification_recipients').delete().eq('id', id);
+    if (error) throw error;
+  }
+
   async createAccess(partner: B2bPartner, createdBy?: string): Promise<B2bAccessCredentials> {
-    const { data, error } = await supabase.functions.invoke('create-b2b-user', {
+    const data = await edgeInvoke('create-b2b-user', {
       body: {
         b2bPartnerId: partner.id,
         email: partner.contactEmail,
@@ -655,8 +675,6 @@ class SupabaseB2bService implements IB2bService {
         createdBy,
       },
     });
-    if (error) throw error;
-    if (data?.error) throw new Error(data.error);
     return {
       userId: data.userId,
       email: data.email,
@@ -665,24 +683,9 @@ class SupabaseB2bService implements IB2bService {
   }
 
   async resendAccess(partner: B2bPartner): Promise<{ email: string }> {
-    const { data, error } = await supabase.functions.invoke('resend-b2b-access', {
+    const data = await edgeInvoke('resend-b2b-access', {
       body: { b2bPartnerId: partner.id },
     });
-    if (error) {
-      const response = (error as { context?: Response }).context;
-      if (response) {
-        try {
-          const body = await response.json() as { error?: string };
-          if (body?.error) throw new Error(body.error);
-        } catch (parseError) {
-          if (parseError instanceof Error && parseError.message !== 'Unexpected end of JSON input') {
-            throw parseError;
-          }
-        }
-      }
-      throw error;
-    }
-    if (data?.error) throw new Error(data.error);
     return { email: data.email };
   }
 }

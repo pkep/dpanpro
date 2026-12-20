@@ -87,13 +87,29 @@ serve(async (req) => {
     const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
       global: { headers: { Authorization: authHeader } },
     });
-    const { data: { user } } = await supabase.auth.getUser();
-    if (user) {
-      const { data: pub } = await supabase.from("users").select("role").eq("id", user.id).maybeSingle();
-      const role = (pub as any)?.role;
-      if (role !== "admin") {
-        return new Response(JSON.stringify({ error: "Forbidden — admin only" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    const user = authData?.user;
+    if (authError || !user) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    let { data: pub } = await supabase
+      .from("users")
+      .select("role, is_active")
+      .eq("auth_user_id", user.id)
+      .maybeSingle();
+    if (!pub && user.email) {
+      const { data: byEmail } = await supabase
+        .from("users")
+        .select("id, role, is_active")
+        .eq("email", user.email.toLowerCase())
+        .maybeSingle();
+      if (byEmail) {
+        pub = byEmail;
+        await supabase.from("users").update({ auth_user_id: user.id }).eq("id", byEmail.id);
       }
+    }
+    if (!pub || (pub as { role?: string }).role !== "admin" || (pub as { is_active?: boolean }).is_active === false) {
+      return new Response(JSON.stringify({ error: "Forbidden — admin only" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
