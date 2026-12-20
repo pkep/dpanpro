@@ -3,6 +3,8 @@ import type {
   IB2bService, B2bPartner, B2bPartnerInput,
   B2bInvoice, B2bInvoiceLine, B2bPortalIntervention, B2bPortalFilters,
   B2bInterventionInput, B2bAccessCredentials, B2bMonthlyGenerationResult,
+  B2bSite, B2bSiteInput, B2bDashboardData, B2bInterventionDetail,
+  B2bSecuritySettings, B2bInvoicePaymentIntent,
 } from '@/services/interfaces/b2b.interface';
 import { geocodingService } from '@/services/components/geocoding/geocoding.service';
 import { recordInterventionStatusChange } from '@/services/supabase/intervention-history-status.service';
@@ -24,6 +26,8 @@ const mapPartner = (r: Record<string, unknown>): B2bPartner => ({
   contactPhone: (r.contact_phone as string) ?? null,
   contactEmail: (r.contact_email as string) ?? null,
   userId: (r.user_id as string) ?? null,
+  userActive: typeof r.user_active === 'boolean' ? r.user_active : null,
+  userMustChangePassword: typeof r.user_must_change_password === 'boolean' ? r.user_must_change_password : null,
   isActive: r.is_active !== false,
   constructionCompany: r.construction_company === true,
   createdAt: (r.created_at as string) ?? undefined,
@@ -38,22 +42,59 @@ const mapLine = (r: Record<string, unknown>): B2bInvoiceLine => ({
   details: (r.details as B2bInvoiceLine['details']) ?? undefined,
 });
 
-const mapInvoice = (r: Record<string, unknown>, lines: B2bInvoiceLine[]): B2bInvoice => ({
+const computeDueDate = (periodStart: string | null, periodEnd: string | null): string | null => {
+  const base = periodEnd || periodStart;
+  if (!base) return null;
+  const d = new Date(`${base}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return null;
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 3)).toISOString().slice(0, 10);
+};
+
+const mapInvoice = (r: Record<string, unknown>, lines: B2bInvoiceLine[]): B2bInvoice => {
+  const status = (r.status as B2bInvoice['status']) ?? 'draft';
+  const periodStart = (r.period_start as string) ?? null;
+  const periodEnd = (r.period_end as string) ?? null;
+  const types = [...new Set(
+    lines.map((l) => l.details?.category).filter((c): c is string => Boolean(c)),
+  )];
+  return {
+    id: String(r.id),
+    partnerId: String(r.partner_id),
+    partnerName: (r.partner_name as string) ?? null,
+    number: (r.number as string) ?? null,
+    periodStart,
+    periodEnd,
+    status,
+    totalHt: Number(r.total_ht ?? 0),
+    vatAmount: Number(r.vat_amount ?? 0),
+    totalTtc: Number(r.total_ttc ?? 0),
+    pdfUrl: (r.pdf_url as string) ?? null,
+    sentAt: (r.sent_at as string) ?? null,
+    paidAt: (r.paid_at as string) ?? null,
+    createdAt: (r.created_at as string) ?? undefined,
+    dueDate: computeDueDate(periodStart, periodEnd),
+    interventionTypes: types,
+    isPayable: status === 'sent',
+    lines,
+  };
+};
+
+const mapSite = (r: Record<string, unknown>, count?: number): B2bSite => ({
   id: String(r.id),
   partnerId: String(r.partner_id),
-  partnerName: (r.partner_name as string) ?? null,
-  number: (r.number as string) ?? null,
-  periodStart: (r.period_start as string) ?? null,
-  periodEnd: (r.period_end as string) ?? null,
-  status: (r.status as B2bInvoice['status']) ?? 'draft',
-  totalHt: Number(r.total_ht ?? 0),
-  vatAmount: Number(r.vat_amount ?? 0),
-  totalTtc: Number(r.total_ttc ?? 0),
-  pdfUrl: (r.pdf_url as string) ?? null,
-  sentAt: (r.sent_at as string) ?? null,
-  paidAt: (r.paid_at as string) ?? null,
+  name: String(r.name ?? ''),
+  type: (r.type as B2bSite['type']) ?? 'building',
+  details: (r.details as string) ?? null,
+  address: String(r.address ?? ''),
+  postalCode: (r.postal_code as string) ?? null,
+  city: (r.city as string) ?? null,
+  managerName: String(r.manager_name ?? ''),
+  conciergeName: (r.concierge_name as string) ?? null,
+  conciergePhone: (r.concierge_phone as string) ?? null,
+  isActive: r.is_active !== false,
+  interventionsCount12m: count,
   createdAt: (r.created_at as string) ?? undefined,
-  lines,
+  updatedAt: (r.updated_at as string) ?? undefined,
 });
 
 class SupabaseB2bService implements IB2bService {
@@ -74,12 +115,35 @@ class SupabaseB2bService implements IB2bService {
     return row;
   }
 
+  private async userStatusById(userIds: string[]): Promise<Map<string, { active: boolean; mustChangePassword: boolean }>> {
+    const map = new Map<string, { active: boolean; mustChangePassword: boolean }>();
+    if (userIds.length === 0) return map;
+    const { data } = await db.from('users').select('id, is_active, must_change_password').in('id', userIds);
+    for (const u of (data || []) as Array<{ id: string; is_active?: boolean; must_change_password?: boolean }>) {
+      map.set(String(u.id), {
+        active: u.is_active !== false,
+        mustChangePassword: u.must_change_password === true,
+      });
+    }
+    return map;
+  }
+
   async getPartners(search?: string): Promise<B2bPartner[]> {
     const { data, error } = await db.from('b2b_partners').select('*').order('created_at', { ascending: false });
     if (error) throw error;
+    const rows = (data || []) as Record<string, unknown>[];
+    const userIds = rows.map((r) => r.user_id).filter(Boolean).map(String);
+    const statusMap = await this.userStatusById(userIds);
     const q = (search || '').trim().toLowerCase();
-    return ((data || []) as Record<string, unknown>[])
-      .map(mapPartner)
+    return rows
+      .map((r) => {
+        const status = r.user_id ? statusMap.get(String(r.user_id)) : null;
+        return mapPartner({
+          ...r,
+          user_active: r.user_id ? status?.active ?? false : null,
+          user_must_change_password: r.user_id ? status?.mustChangePassword ?? false : null,
+        });
+      })
       .filter((p) => !q
         || p.companyName.toLowerCase().includes(q)
         || (p.siret || '').includes(q)
@@ -89,7 +153,14 @@ class SupabaseB2bService implements IB2bService {
   async getPartner(id: string): Promise<B2bPartner> {
     const { data, error } = await db.from('b2b_partners').select('*').eq('id', id).single();
     if (error) throw error;
-    return mapPartner(data);
+    const userId = (data as Record<string, unknown>).user_id;
+    const statusMap = await this.userStatusById(userId ? [String(userId)] : []);
+    const status = userId ? statusMap.get(String(userId)) : null;
+    return mapPartner({
+      ...(data as Record<string, unknown>),
+      user_active: userId ? status?.active ?? false : null,
+      user_must_change_password: userId ? status?.mustChangePassword ?? false : null,
+    });
   }
 
   async createPartner(input: B2bPartnerInput): Promise<B2bPartner> {
@@ -125,9 +196,13 @@ class SupabaseB2bService implements IB2bService {
         linesByInvoice.set(key, [...(linesByInvoice.get(key) || []), mapLine(l)]);
       }
     }
+    const enrichedByInvoice = new Map<string, B2bInvoiceLine[]>();
+    for (const [id, lineList] of linesByInvoice) {
+      enrichedByInvoice.set(id, await enrichInvoiceLines(lineList));
+    }
     return rows.map((r) => {
       const partner = r.b2b_partners as { company_name?: string } | null;
-      return mapInvoice({ ...r, partner_name: partner?.company_name ?? null }, linesByInvoice.get(String(r.id)) || []);
+      return mapInvoice({ ...r, partner_name: partner?.company_name ?? null }, enrichedByInvoice.get(String(r.id)) || []);
     });
   }
 
@@ -136,7 +211,8 @@ class SupabaseB2bService implements IB2bService {
     if (error) throw error;
     const { data: lines } = await db.from('b2b_invoices_lines').select('*').eq('invoice_id', id);
     const partner = data.b2b_partners as { company_name?: string } | null;
-    return mapInvoice({ ...data, partner_name: partner?.company_name ?? null }, ((lines || []) as Record<string, unknown>[]).map(mapLine));
+    const mappedLines = ((lines || []) as Record<string, unknown>[]).map(mapLine);
+    return mapInvoice({ ...data, partner_name: partner?.company_name ?? null }, await enrichInvoiceLines(mappedLines));
   }
 
   async generateMonthlyInvoices(month: string): Promise<B2bMonthlyGenerationResult> {
@@ -156,6 +232,24 @@ class SupabaseB2bService implements IB2bService {
   async previewInvoicePdf(partnerId: string, month: string): Promise<{ pdfBase64: string; filename: string }> {
     const { data, error } = await supabase.functions.invoke('generate-b2b-invoice-pdf', {
       body: { partnerId, month },
+    });
+    if (error) throw error;
+    if (data && data.error) throw new Error(data.error);
+    return { pdfBase64: data.pdfBase64, filename: data.filename };
+  }
+
+  async getInvoicePdf(invoiceId: string): Promise<{ pdfBase64: string; filename: string }> {
+    const { data, error } = await supabase.functions.invoke('generate-b2b-invoice-pdf', {
+      body: { invoiceId },
+    });
+    if (error) throw error;
+    if (data && data.error) throw new Error(data.error);
+    return { pdfBase64: data.pdfBase64, filename: data.filename };
+  }
+
+  async regenerateInvoicePdf(invoiceId: string): Promise<{ pdfBase64: string; filename: string }> {
+    const { data, error } = await supabase.functions.invoke('generate-b2b-invoice-pdf', {
+      body: { invoiceId, regenerate: true },
     });
     if (error) throw error;
     if (data && data.error) throw new Error(data.error);
@@ -235,8 +329,17 @@ class SupabaseB2bService implements IB2bService {
     const invoices = await this.getMyInvoices(userId);
     const invoicesById = new Map(invoices.map((i) => [i.id, i]));
     const q = (filters?.search || '').trim().toLowerCase();
+    const rowsRaw = (data || []) as Record<string, unknown>[];
+    const siteIds = [...new Set(rowsRaw.map((r) => r.b2b_site_id).filter(Boolean).map(String))];
+    const siteNames = new Map<string, string>();
+    if (siteIds.length > 0) {
+      const { data: sites } = await db.from('b2b_sites').select('id, name').in('id', siteIds);
+      for (const site of (sites || []) as Array<Record<string, unknown>>) {
+        siteNames.set(String(site.id), String(site.name ?? ''));
+      }
+    }
 
-    return ((data || []) as Record<string, unknown>[])
+    return rowsRaw
       .map((row) => {
         const invoice = row.b2b_invoice_id ? invoicesById.get(String(row.b2b_invoice_id)) : null;
         return {
@@ -261,6 +364,16 @@ class SupabaseB2bService implements IB2bService {
           clientFirstName: (row.client_first_name as string) ?? null,
           clientLastName: (row.client_last_name as string) ?? null,
           b2bOrderReference: (row.b2b_order_reference as string) ?? null,
+          b2bSiteId: (row.b2b_site_id as string) ?? null,
+          b2bSiteName: row.b2b_site_id ? siteNames.get(String(row.b2b_site_id)) ?? null : null,
+          b2bReport: (row.b2b_report as string) ?? null,
+          b2bNote: (row.b2b_note as string) ?? null,
+          b2bInvoiceStatus: invoice?.status ?? null,
+          priority: (row.priority as string) ?? null,
+          quoteSignedAt: (row.quote_signed_at as string) ?? null,
+          acceptedAt: (row.accepted_at as string) ?? null,
+          startedAt: (row.started_at as string) ?? null,
+          arrivedAt: (row.arrived_at as string) ?? null,
         } satisfies B2bPortalIntervention;
       })
       .filter((i) => !q
@@ -310,6 +423,7 @@ class SupabaseB2bService implements IB2bService {
       client_last_name: input.clientLastName,
       billing_type: 'b2b',
       b2b_partner_id: partner.id,
+      b2b_site_id: input.b2bSiteId ?? null,
       b2b_order_reference: input.b2bOrderReference || null,
       photos: input.photos && input.photos.length > 0 ? input.photos : null,
       scheduled_at: input.scheduledAt || null,
@@ -351,6 +465,156 @@ class SupabaseB2bService implements IB2bService {
     };
   }
 
+  async getMyDashboard(): Promise<B2bDashboardData> {
+    const { data, error } = await supabase.functions.invoke('b2b-dashboard');
+    if (error) throw error;
+    if (data?.error) throw new Error(data.error);
+    return data as B2bDashboardData;
+  }
+
+  async getMyInterventionDetail(interventionId: string): Promise<B2bInterventionDetail> {
+    const { data, error } = await supabase.functions.invoke('b2b-intervention-detail', {
+      body: { interventionId },
+    });
+    if (error) throw error;
+    if (data?.error) throw new Error(data.error);
+    return data as B2bInterventionDetail;
+  }
+
+  async updateMyInterventionNote(interventionId: string, note: string): Promise<B2bInterventionDetail> {
+    const { data, error } = await supabase.functions.invoke('b2b-intervention-detail', {
+      body: { interventionId, note },
+    });
+    if (error) throw error;
+    if (data?.error) throw new Error(data.error);
+    return data as B2bInterventionDetail;
+  }
+
+  async getMySites(userId: string): Promise<B2bSite[]> {
+    const partner = await this.getMyPartner(userId);
+    if (!partner) return [];
+    const { data, error } = await db
+      .from('b2b_sites')
+      .select('*')
+      .eq('partner_id', partner.id)
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    const since = new Date();
+    since.setFullYear(since.getFullYear() - 1);
+    const { data: interventions } = await db
+      .from('interventions')
+      .select('b2b_site_id, created_at')
+      .eq('b2b_partner_id', partner.id)
+      .not('b2b_site_id', 'is', null)
+      .gte('created_at', since.toISOString());
+    const counts = new Map<string, number>();
+    for (const i of (interventions || []) as Array<Record<string, unknown>>) {
+      const id = String(i.b2b_site_id);
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    return ((data || []) as Record<string, unknown>[]).map((r) => mapSite(r, counts.get(String(r.id)) ?? 0));
+  }
+
+  async createMySite(userId: string, input: B2bSiteInput): Promise<B2bSite> {
+    const partner = await this.getMyPartner(userId);
+    if (!partner) throw new Error('Aucun partenaire B2B lié à ce compte');
+    const { data, error } = await db.from('b2b_sites').insert({
+      partner_id: partner.id,
+      name: input.name.trim(),
+      type: input.type,
+      details: input.details?.trim() || null,
+      address: input.address.trim(),
+      postal_code: input.postalCode?.trim() || null,
+      city: input.city?.trim() || null,
+      manager_name: input.managerName.trim(),
+      concierge_name: input.conciergeName?.trim() || null,
+      concierge_phone: input.conciergePhone?.trim() || null,
+      is_active: input.isActive !== false,
+      created_by: userId,
+    }).select('*').single();
+    if (error) throw error;
+    return mapSite(data as Record<string, unknown>, 0);
+  }
+
+  async updateMySite(userId: string, id: string, input: B2bSiteInput): Promise<B2bSite> {
+    const partner = await this.getMyPartner(userId);
+    if (!partner) throw new Error('Aucun partenaire B2B lié à ce compte');
+    const { data, error } = await db.from('b2b_sites').update({
+      name: input.name.trim(),
+      type: input.type,
+      details: input.details?.trim() || null,
+      address: input.address.trim(),
+      postal_code: input.postalCode?.trim() || null,
+      city: input.city?.trim() || null,
+      manager_name: input.managerName.trim(),
+      concierge_name: input.conciergeName?.trim() || null,
+      concierge_phone: input.conciergePhone?.trim() || null,
+      is_active: input.isActive !== false,
+    }).eq('id', id).eq('partner_id', partner.id).select('*').maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error('Site introuvable');
+    return mapSite(data as Record<string, unknown>);
+  }
+
+  async deleteMySite(userId: string, id: string): Promise<void> {
+    const partner = await this.getMyPartner(userId);
+    if (!partner) throw new Error('Aucun partenaire B2B lié à ce compte');
+    const { error } = await db.from('b2b_sites').delete().eq('id', id).eq('partner_id', partner.id);
+    if (error) throw error;
+  }
+
+  async createInvoicePaymentIntent(invoiceId: string): Promise<B2bInvoicePaymentIntent> {
+    const { data, error } = await supabase.functions.invoke('create-b2b-invoice-payment-intent', {
+      body: { invoiceId },
+    });
+    if (error) throw error;
+    if (data?.error) throw new Error(data.error);
+    return data as B2bInvoicePaymentIntent;
+  }
+
+  async confirmInvoicePayment(invoiceId: string, paymentIntentId: string): Promise<{ paid: boolean; paidAt?: string }> {
+    const { data, error } = await supabase.functions.invoke('confirm-b2b-invoice-payment', {
+      body: { invoiceId, paymentIntentId },
+    });
+    if (error) throw error;
+    if (data?.error) throw new Error(data.error);
+    return data as { paid: boolean; paidAt?: string };
+  }
+
+  async getMySecuritySettings(): Promise<B2bSecuritySettings> {
+    const { data, error } = await supabase.functions.invoke('b2b-security', { body: { action: 'get' } });
+    if (error) throw error;
+    if (data?.error) throw new Error(data.error);
+    return data as B2bSecuritySettings;
+  }
+
+  async toggleResetEmail(enabled: boolean): Promise<B2bSecuritySettings> {
+    const { data, error } = await supabase.functions.invoke('b2b-security', {
+      body: { action: 'toggle-reset-email', enabled },
+    });
+    if (error) throw error;
+    if (data?.error) throw new Error(data.error);
+    return data as B2bSecuritySettings;
+  }
+
+  async requestEmailChange(newEmail: string): Promise<{ sent: boolean; expiresAt: string }> {
+    const { data, error } = await supabase.functions.invoke('b2b-security', {
+      body: { action: 'request-email-change', newEmail },
+    });
+    if (error) throw error;
+    if (data?.error) throw new Error(data.error);
+    return data as { sent: boolean; expiresAt: string };
+  }
+
+  async confirmEmailChange(code: string): Promise<{ contactEmail: string }> {
+    const { data, error } = await supabase.functions.invoke('b2b-security', {
+      body: { action: 'confirm-email-change', code },
+    });
+    if (error) throw error;
+    if (data?.error) throw new Error(data.error);
+    return data as { contactEmail: string };
+  }
+
   async createAccess(partner: B2bPartner, createdBy?: string): Promise<B2bAccessCredentials> {
     const { data, error } = await supabase.functions.invoke('create-b2b-user', {
       body: {
@@ -369,6 +633,28 @@ class SupabaseB2bService implements IB2bService {
       email: data.email,
       tempPassword: data.tempPassword,
     };
+  }
+
+  async resendAccess(partner: B2bPartner): Promise<{ email: string }> {
+    const { data, error } = await supabase.functions.invoke('resend-b2b-access', {
+      body: { b2bPartnerId: partner.id },
+    });
+    if (error) {
+      const response = (error as { context?: Response }).context;
+      if (response) {
+        try {
+          const body = await response.json() as { error?: string };
+          if (body?.error) throw new Error(body.error);
+        } catch (parseError) {
+          if (parseError instanceof Error && parseError.message !== 'Unexpected end of JSON input') {
+            throw parseError;
+          }
+        }
+      }
+      throw error;
+    }
+    if (data?.error) throw new Error(data.error);
+    return { email: data.email };
   }
 }
 

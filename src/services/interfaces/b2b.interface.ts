@@ -22,6 +22,10 @@ export interface B2bPartner {
   contactEmail: string | null;
   /** Compte de connexion B2B rattaché (null tant que l'accès n'est pas créé). */
   userId?: string | null;
+  /** Compte de connexion actif (null si aucun compte rattaché). */
+  userActive?: boolean | null;
+  /** Le compte doit encore changer son mot de passe temporaire. */
+  userMustChangePassword?: boolean | null;
   isActive: boolean;
   /** Entreprise de construction (BTP) : facturation en autoliquidation de TVA. */
   constructionCompany: boolean;
@@ -55,6 +59,9 @@ export interface B2bInvoiceLineDetails {
   technicianName?: string | null;
   trackingCode?: string | null;
   perServiceInvoiceNumber?: string | null;
+  category?: string | null;
+  siteName?: string | null;
+  interventionStatus?: string | null;
 }
 
 export interface B2bInvoiceLine {
@@ -80,6 +87,9 @@ export interface B2bInvoice {
   sentAt?: string | null;
   paidAt?: string | null;
   createdAt?: string;
+  dueDate?: string | null;
+  interventionTypes?: string[];
+  isPayable?: boolean;
   lines: B2bInvoiceLine[];
 }
 
@@ -107,6 +117,16 @@ export interface B2bPortalIntervention {
   clientFirstName: string | null;
   clientLastName: string | null;
   b2bOrderReference: string | null;
+  b2bSiteId?: string | null;
+  b2bSiteName?: string | null;
+  b2bReport?: string | null;
+  b2bNote?: string | null;
+  b2bInvoiceStatus?: string | null;
+  priority?: string | null;
+  quoteSignedAt?: string | null;
+  acceptedAt?: string | null;
+  startedAt?: string | null;
+  arrivedAt?: string | null;
 }
 
 export interface B2bPortalFilters {
@@ -128,11 +148,113 @@ export interface B2bInterventionInput {
   clientPhone: string;
   clientEmail?: string;
   b2bOrderReference?: string;
+  b2bSiteId?: string | null;
   photos?: string[];
   scheduledAt?: string | null;
   questionnaireAnswers?: string[];
   prixMin?: number | null;
   prixMax?: number | null;
+}
+
+export type B2bSiteType = 'building' | 'agency' | 'office';
+
+export interface B2bSite {
+  id: string;
+  partnerId: string;
+  name: string;
+  type: B2bSiteType;
+  details: string | null;
+  address: string;
+  postalCode: string | null;
+  city: string | null;
+  managerName: string;
+  conciergeName: string | null;
+  conciergePhone: string | null;
+  isActive: boolean;
+  interventionsCount12m?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface B2bSiteInput {
+  name: string;
+  type: B2bSiteType;
+  details?: string;
+  address: string;
+  postalCode?: string;
+  city?: string;
+  managerName: string;
+  conciergeName?: string;
+  conciergePhone?: string;
+  isActive?: boolean;
+}
+
+export interface B2bTimelineEntry {
+  status: string;
+  changedAt: string;
+}
+
+export interface B2bInterventionDetail {
+  intervention: B2bPortalIntervention & {
+    b2bInvoiceStatus?: string | null;
+    b2bInvoiceDueDate?: string | null;
+    b2bInvoiceTotalHt?: number | null;
+    b2bInvoiceVatAmount?: number | null;
+    b2bInvoiceTotalTtc?: number | null;
+    b2bInvoicePeriodStart?: string | null;
+    b2bInvoicePeriodEnd?: string | null;
+  };
+  timeline: B2bTimelineEntry[];
+}
+
+export interface B2bActivityPoint {
+  weekLabel: string;
+  weekStart: string;
+  count: number;
+}
+
+export interface B2bDashboardData {
+  activeInterventions: number;
+  urgentToday: number;
+  completedThisMonth: number;
+  avgResponseMinutes: number | null;
+  avgResponseDeltaMinutes: number | null;
+  unpaidInvoicesAmount: number;
+  unpaidInvoicesCount: number;
+  committedAmountHt: number;
+  committedDeltaPercent: number | null;
+  activity: B2bActivityPoint[];
+  latestInterventions: Array<{
+    id: string;
+    reference: string;
+    title: string;
+    city: string;
+    status: string;
+    createdAt: string;
+    completedAt: string | null;
+  }>;
+  latestInvoices: Array<{
+    id: string;
+    number: string | null;
+    periodStart: string | null;
+    periodEnd: string | null;
+    status: B2bInvoiceStatus;
+    totalHt: number;
+    totalTtc: number;
+    dueDate: string | null;
+  }>;
+}
+
+export interface B2bSecuritySettings {
+  contactEmail: string | null;
+  resetEmailEnabled: boolean;
+}
+
+export interface B2bInvoicePaymentIntent {
+  clientSecret: string;
+  paymentIntentId: string;
+  amount: number;
+  currency: string;
 }
 
 export interface B2bAccessCredentials {
@@ -168,6 +290,10 @@ export interface IB2bService {
   generateMonthlyInvoices(month: string): Promise<B2bMonthlyGenerationResult>;
   /** Aperçu transitoire (aucune persistance) du PDF de la facture du mois pour un partenaire. */
   previewInvoicePdf(partnerId: string, month: string): Promise<{ pdfBase64: string; filename: string }>;
+  /** PDF d'une facture déjà générée (régénéré depuis la facture et ses lignes). */
+  getInvoicePdf(invoiceId: string): Promise<{ pdfBase64: string; filename: string }>;
+  /** Reprend toutes les interventions de la période (liées ou non), recalcule la facture, force TVA 0 / TTC = HT et remplace le PDF stocké. */
+  regenerateInvoicePdf(invoiceId: string): Promise<{ pdfBase64: string; filename: string }>;
   sendInvoice(id: string): Promise<B2bInvoice>;
   sendInvoices(month: string): Promise<{ sent: number }>;
   markInvoicePaid(id: string): Promise<B2bInvoice>;
@@ -178,6 +304,69 @@ export interface IB2bService {
   getMyInterventions(userId: string, filters?: B2bPortalFilters): Promise<B2bPortalIntervention[]>;
   getMyInvoices(userId: string): Promise<B2bInvoice[]>;
   createMyIntervention(userId: string, input: B2bInterventionInput): Promise<B2bPortalIntervention>;
-  /** Admin : crée le compte de connexion du partenaire (email = contact_email). */
+  /** Admin/manager : crée le compte de connexion du partenaire (email = contact_email). */
   createAccess(partner: B2bPartner, createdBy?: string): Promise<B2bAccessCredentials>;
+  /** Admin/manager : renvoie l'email de connexion B2B (nouveau mot de passe temporaire). */
+  resendAccess(partner: B2bPartner): Promise<{ email: string }>;
+
+  // Portail connecté — dashboard, détail, sites, paiement, sécurité
+  getMyDashboard(): Promise<B2bDashboardData>;
+  getMyInterventionDetail(interventionId: string): Promise<B2bInterventionDetail>;
+  updateMyInterventionNote(interventionId: string, note: string): Promise<B2bInterventionDetail>;
+  getMySites(userId: string): Promise<B2bSite[]>;
+  createMySite(userId: string, input: B2bSiteInput): Promise<B2bSite>;
+  updateMySite(userId: string, id: string, input: B2bSiteInput): Promise<B2bSite>;
+  deleteMySite(userId: string, id: string): Promise<void>;
+  createInvoicePaymentIntent(invoiceId: string): Promise<B2bInvoicePaymentIntent>;
+  confirmInvoicePayment(invoiceId: string, paymentIntentId: string): Promise<{ paid: boolean; paidAt?: string }>;
+  getMySecuritySettings(): Promise<B2bSecuritySettings>;
+  toggleResetEmail(enabled: boolean): Promise<B2bSecuritySettings>;
+  requestEmailChange(newEmail: string): Promise<{ sent: boolean; expiresAt: string }>;
+  confirmEmailChange(code: string): Promise<{ contactEmail: string }>;
+}
+
+export interface B2bDemoConfig {
+  enabled: boolean;
+  calendlyUrl: string | null;
+}
+
+export interface B2bDemoStatus {
+  reference: string;
+  status: string;
+  scheduledAt: string | null;
+  scheduledTimezone: string | null;
+  calendarUrl: string | null;
+  format: string;
+  firstName?: string;
+}
+
+export interface B2bContactSubmission {
+  requestType: string;
+  firstName: string;
+  lastName: string;
+  company?: string;
+  email: string;
+  phone?: string;
+  message: string;
+  consent: boolean;
+}
+
+export interface B2bDemoSubmission {
+  firstName: string;
+  lastName: string;
+  company: string;
+  email: string;
+  phone?: string;
+  siret: string;
+  teamSize?: string;
+  format: 'visio' | 'site' | 'telephone';
+  objectives: string;
+  consent: boolean;
+}
+
+export interface IB2bPublicService {
+  submitContact(input: B2bContactSubmission): Promise<{ reference: string }>;
+  submitDemo(input: B2bDemoSubmission): Promise<{ reference: string; schedulingRequired: boolean; calendlyUrl: string | null }>;
+  getDemoConfig(): Promise<B2bDemoConfig>;
+  getDemoStatus(reference: string): Promise<B2bDemoStatus>;
 }

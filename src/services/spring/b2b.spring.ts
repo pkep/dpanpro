@@ -2,7 +2,8 @@ import { springHttp } from './http-client';
 import type {
   IB2bService, B2bPartner, B2bPartnerInput, B2bInvoice,
   B2bPortalIntervention, B2bPortalFilters, B2bInterventionInput, B2bAccessCredentials,
-  B2bMonthlyGenerationResult,
+  B2bMonthlyGenerationResult, B2bSite, B2bSiteInput, B2bDashboardData,
+  B2bInterventionDetail, B2bSecuritySettings, B2bInvoicePaymentIntent,
 } from '@/services/interfaces/b2b.interface';
 
 export class SpringB2bService implements IB2bService {
@@ -45,6 +46,14 @@ export class SpringB2bService implements IB2bService {
 
   previewInvoicePdf(partnerId: string, month: string): Promise<{ pdfBase64: string; filename: string }> {
     return springHttp.get<{ pdfBase64: string; filename: string }>('/b2b-invoices/preview-pdf', { partnerId, month });
+  }
+
+  getInvoicePdf(invoiceId: string): Promise<{ pdfBase64: string; filename: string }> {
+    return springHttp.get<{ pdfBase64: string; filename: string }>(`/b2b-invoices/${invoiceId}/pdf`);
+  }
+
+  regenerateInvoicePdf(invoiceId: string): Promise<{ pdfBase64: string; filename: string }> {
+    return springHttp.post<{ pdfBase64: string; filename: string }>(`/b2b-invoices/${invoiceId}/regenerate`);
   }
 
   sendInvoice(id: string): Promise<B2bInvoice> {
@@ -95,6 +104,62 @@ export class SpringB2bService implements IB2bService {
 
   createAccess(partner: B2bPartner, createdBy?: string): Promise<B2bAccessCredentials> {
     return springHttp.post<B2bAccessCredentials>(`/b2b-partners/${partner.id}/access`, { createdBy });
+  }
+
+  resendAccess(partner: B2bPartner): Promise<{ email: string }> {
+    return springHttp.post<{ email: string }>(`/b2b-partners/${partner.id}/resend-access`, {});
+  }
+
+  getMyDashboard(): Promise<B2bDashboardData> {
+    return springHttp.get<B2bDashboardData>('/b2b/me/dashboard');
+  }
+
+  getMyInterventionDetail(interventionId: string): Promise<B2bInterventionDetail> {
+    return springHttp.get<B2bInterventionDetail>(`/b2b/me/interventions/${interventionId}`);
+  }
+
+  updateMyInterventionNote(interventionId: string, note: string): Promise<B2bInterventionDetail> {
+    return springHttp.patch<B2bInterventionDetail>(`/b2b/me/interventions/${interventionId}/note`, { note });
+  }
+
+  getMySites(_userId: string): Promise<B2bSite[]> {
+    return springHttp.get<B2bSite[]>('/b2b/me/sites');
+  }
+
+  createMySite(_userId: string, input: B2bSiteInput): Promise<B2bSite> {
+    return springHttp.post<B2bSite>('/b2b/me/sites', input);
+  }
+
+  updateMySite(_userId: string, id: string, input: B2bSiteInput): Promise<B2bSite> {
+    return springHttp.put<B2bSite>(`/b2b/me/sites/${id}`, input);
+  }
+
+  async deleteMySite(_userId: string, id: string): Promise<void> {
+    await springHttp.delete(`/b2b/me/sites/${id}`);
+  }
+
+  createInvoicePaymentIntent(invoiceId: string): Promise<B2bInvoicePaymentIntent> {
+    return springHttp.post<B2bInvoicePaymentIntent>(`/b2b/me/invoices/${invoiceId}/payment-intent`, {});
+  }
+
+  confirmInvoicePayment(invoiceId: string, paymentIntentId: string): Promise<{ paid: boolean; paidAt?: string }> {
+    return springHttp.post(`/b2b/me/invoices/${invoiceId}/confirm-payment`, { paymentIntentId });
+  }
+
+  getMySecuritySettings(): Promise<B2bSecuritySettings> {
+    return springHttp.get<B2bSecuritySettings>('/b2b/me/security');
+  }
+
+  toggleResetEmail(enabled: boolean): Promise<B2bSecuritySettings> {
+    return springHttp.patch<B2bSecuritySettings>('/b2b/me/security/reset-email-preference', { enabled });
+  }
+
+  requestEmailChange(newEmail: string): Promise<{ sent: boolean; expiresAt: string }> {
+    return springHttp.post('/b2b/me/security/email-change', { newEmail });
+  }
+
+  confirmEmailChange(code: string): Promise<{ contactEmail: string }> {
+    return springHttp.post('/b2b/me/security/email-change/confirm', { code });
   }
 }
 
