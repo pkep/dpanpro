@@ -718,6 +718,31 @@ export type Database = {
           },
         ]
       }
+      b2b_notification_recipients: {
+        Row: {
+          action: string
+          created_at: string
+          email: string
+          id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          created_at?: string
+          email: string
+          id?: string
+          updated_at?: string
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          email?: string
+          id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       b2b_partners: {
         Row: {
           address: string | null
