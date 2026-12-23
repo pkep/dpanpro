@@ -52,35 +52,6 @@ const mapLine = (r: Record<string, unknown>): B2bInvoiceLine => ({
   details: (r.details as B2bInvoiceLine['details']) ?? undefined,
 });
 
-// Complète les lignes avec les informations de l'intervention liée (code de suivi,
-// catégorie, statut) quand la ligne enregistrée ne les porte pas. Les valeurs déjà
-// enregistrées sur la ligne sont conservées ; un échec de lecture renvoie les lignes telles quelles.
-const enrichInvoiceLines = async (lines: B2bInvoiceLine[]): Promise<B2bInvoiceLine[]> => {
-  const ids = [...new Set(lines.map((l) => l.interventionId).filter((id): id is string => Boolean(id)))];
-  if (!ids.length) return lines;
-  const { data, error } = await db
-    .from('interventions')
-    .select('id, tracking_code, category, status')
-    .in('id', ids);
-  if (error || !data) return lines;
-  const byId = new Map<string, Record<string, unknown>>(
-    (data as Record<string, unknown>[]).map((r) => [String(r.id), r]),
-  );
-  return lines.map((line) => {
-    const row = line.interventionId ? byId.get(line.interventionId) : undefined;
-    if (!row) return line;
-    return {
-      ...line,
-      details: {
-        ...line.details,
-        trackingCode: line.details?.trackingCode ?? (row.tracking_code as string) ?? null,
-        category: line.details?.category ?? (row.category as string) ?? null,
-        interventionStatus: line.details?.interventionStatus ?? (row.status as string) ?? null,
-      },
-    };
-  });
-};
-
 const computeDueDate = (periodStart: string | null, periodEnd: string | null): string | null => {
   const base = periodEnd || periodStart;
   if (!base) return null;
@@ -135,6 +106,40 @@ const mapSite = (r: Record<string, unknown>, count?: number): B2bSite => ({
   createdAt: (r.created_at as string) ?? undefined,
   updatedAt: (r.updated_at as string) ?? undefined,
 });
+
+async function enrichInvoiceLines(lines: B2bInvoiceLine[]): Promise<B2bInvoiceLine[]> {
+  const ids = [...new Set(lines.map((l) => l.interventionId).filter((v): v is string => Boolean(v)))];
+  if (ids.length === 0) return lines;
+  const { data: interventions } = await db
+    .from('interventions')
+    .select('id, category, status, b2b_site_id')
+    .in('id', ids);
+  const rows = (interventions || []) as Array<Record<string, unknown>>;
+  const siteIds = [...new Set(rows.map((r) => r.b2b_site_id).filter(Boolean).map(String))];
+  const siteNames = new Map<string, string>();
+  if (siteIds.length > 0) {
+    const { data: sites } = await db.from('b2b_sites').select('id, name').in('id', siteIds);
+    for (const site of (sites || []) as Array<Record<string, unknown>>) {
+      siteNames.set(String(site.id), String(site.name ?? ''));
+    }
+  }
+  const byId = new Map(rows.map((r) => [String(r.id), r]));
+  return lines.map((line) => {
+    const intervention = line.interventionId ? byId.get(line.interventionId) : null;
+    if (!intervention) return line;
+    return {
+      ...line,
+      details: {
+        ...line.details,
+        category: (intervention.category as string) ?? null,
+        interventionStatus: (intervention.status as string) ?? null,
+        siteName: intervention.b2b_site_id
+          ? siteNames.get(String(intervention.b2b_site_id)) ?? null
+          : null,
+      },
+    };
+  });
+}
 
 class SupabaseB2bService implements IB2bService {
   private partnerToRow(input: B2bPartnerInput): Record<string, unknown> {

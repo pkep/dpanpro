@@ -36,7 +36,7 @@ export interface AdminQuote {
   latitude: number | null;
   longitude: number | null;
 
-  category: InterventionCategory | 'other';
+  category: InterventionCategory;
   title: string;
   description: string | null;
   priority: InterventionPriority;
@@ -51,6 +51,7 @@ export interface AdminQuote {
   clientNotes: string | null;
   notes: string | null;
   paymentTerms: string | null;
+  questionnaireAnswers: string[];
 
   sentAt: string | null;
   promotedAt: string | null;
@@ -93,6 +94,7 @@ export interface AdminQuoteInput {
   clientNotes?: string;
   notes?: string;
   paymentTerms?: string;
+  questionnaireAnswers?: string[];
   lines: AdminQuoteLineInput[];
 }
 
@@ -117,6 +119,7 @@ export interface IAdminQuotesService {
   updateQuote(id: string, input: AdminQuoteInput): Promise<AdminQuote>;
   deleteQuote(id: string): Promise<void>;
   cancelQuote(id: string): Promise<AdminQuote>;
-  sendQuote(id: string, pdfBase64: string, filename: string): Promise<AdminQuote>;
+  getQuotePdf(id: string): Promise<{ pdfBase64: string; filename: string }>;
+  sendQuote(id: string): Promise<AdminQuote>;
   promoteQuote(id: string, input: AdminQuotePromoteInput): Promise<{ interventionId: string; trackingCode?: string; status?: string }>;
 }

@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireStaff, staffErrorStatus } from "../_shared/admin-auth.ts";
 import { sendResendEmail } from "../_shared/email-send.ts";
+import { renderAdminQuotePdf } from "../_shared/pdf/admin-quote.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -29,8 +30,6 @@ serve(async (req) => {
     await requireStaff(req, supabase);
     const body = await req.json();
     const quoteId = String(body.quoteId || "").trim();
-    const pdfBase64 = String(body.pdfBase64 || "");
-    const filename = String(body.filename || "devis.pdf");
     if (!quoteId) return json({ error: "quoteId requis" }, 400);
 
     const { data: quote, error } = await supabase
@@ -70,12 +69,13 @@ serve(async (req) => {
       </div>
     </body></html>`;
 
+    const pdf = await renderAdminQuotePdf(supabase, quoteId);
     const sent = await sendResendEmail({
       to: [to],
       subject: `Votre devis Dépan.Pro ${quote.reference}`,
       html,
       replyTo: Deno.env.get("CONTACT_EMAIL") || "contact@depan.pro",
-      attachments: pdfBase64 ? [{ filename, content: pdfBase64 }] : undefined,
+      attachments: [{ filename: pdf.filename, content: pdf.pdfBase64 }],
     });
     if (!sent.ok) return json({ error: sent.error || "Envoi de l'email impossible" }, 502);
 

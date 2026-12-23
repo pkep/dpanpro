@@ -34,8 +34,12 @@ export class SpringAdminQuotesService implements IAdminQuotesService {
     return springHttp.post<AdminQuote>(`/admin/quotes/${id}/cancel`, {});
   }
 
-  sendQuote(id: string, pdfBase64: string, filename: string): Promise<AdminQuote> {
-    return springHttp.post<AdminQuote>(`/admin/quotes/${id}/send`, { pdfBase64, filename });
+  getQuotePdf(id: string): Promise<{ pdfBase64: string; filename: string }> {
+    return springHttp.get<{ pdfBase64: string; filename: string }>(`/admin/quotes/${id}/pdf`);
+  }
+
+  sendQuote(id: string): Promise<AdminQuote> {
+    return springHttp.post<AdminQuote>(`/admin/quotes/${id}/send`, {});
   }
 
   promoteQuote(id: string, input: AdminQuotePromoteInput): Promise<{ interventionId: string; trackingCode?: string; status?: string }> {

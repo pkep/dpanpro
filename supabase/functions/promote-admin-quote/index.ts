@@ -105,7 +105,9 @@ serve(async (req) => {
         estimated_price: totalTtc,
         prix_min: totalTtc,
         prix_max: totalTtc,
-        questionnaire_answers: lines.map((line) => line.label),
+        questionnaire_answers: Array.isArray(quote.questionnaire_answers) && quote.questionnaire_answers.length
+          ? quote.questionnaire_answers
+          : lines.map((line) => line.label),
       })
       .select("id, tracking_code, status")
       .single();

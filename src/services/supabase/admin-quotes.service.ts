@@ -60,6 +60,7 @@ function mapQuote(row: Record<string, unknown>, lines: AdminQuoteLine[]): AdminQ
     clientNotes: (row.client_notes as string) ?? null,
     notes: (row.notes as string) ?? null,
     paymentTerms: (row.payment_terms as string) ?? null,
+    questionnaireAnswers: Array.isArray(row.questionnaire_answers) ? row.questionnaire_answers as string[] : [],
     sentAt: (row.sent_at as string) ?? null,
     promotedAt: (row.promoted_at as string) ?? null,
     promotedInterventionId: (row.promoted_intervention_id as string) ?? null,
@@ -256,6 +257,7 @@ class SupabaseAdminQuotesService implements IAdminQuotesService {
           client_notes: input.clientNotes?.trim() || null,
           notes: input.notes?.trim() || null,
           payment_terms: input.paymentTerms?.trim() || null,
+          questionnaire_answers: input.questionnaireAnswers && input.questionnaireAnswers.length ? input.questionnaireAnswers : null,
         })
         .select('id')
         .single();
@@ -307,6 +309,7 @@ class SupabaseAdminQuotesService implements IAdminQuotesService {
       client_notes: input.clientNotes?.trim() || null,
       notes: input.notes?.trim() || null,
       payment_terms: input.paymentTerms?.trim() || null,
+      questionnaire_answers: input.questionnaireAnswers && input.questionnaireAnswers.length ? input.questionnaireAnswers : null,
       updated_at: new Date().toISOString(),
     }).eq('id', id);
     if (error) throw error;
@@ -331,9 +334,18 @@ class SupabaseAdminQuotesService implements IAdminQuotesService {
     return this.getQuote(id);
   }
 
-  async sendQuote(id: string, pdfBase64: string, filename: string): Promise<AdminQuote> {
+  async getQuotePdf(id: string): Promise<{ pdfBase64: string; filename: string }> {
+    const { data, error } = await supabase.functions.invoke('admin-quote-pdf', {
+      body: { quoteId: id },
+    });
+    if (error) throw await toExplicitEdgeError(error);
+    if (data?.error) throw new Error(data.error);
+    return data as { pdfBase64: string; filename: string };
+  }
+
+  async sendQuote(id: string): Promise<AdminQuote> {
     const { data, error } = await supabase.functions.invoke('send-admin-quote', {
-      body: { quoteId: id, pdfBase64, filename },
+      body: { quoteId: id },
     });
     if (error) throw await toExplicitEdgeError(error);
     if (data?.error) throw new Error(data.error);

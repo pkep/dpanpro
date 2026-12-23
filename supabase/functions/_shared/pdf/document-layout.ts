@@ -8,8 +8,10 @@ const COMPANY_INFO = {
   city: "93000 Bobigny",
   phone: "01 84 60 86 30",
   email: "contact@depan.pro",
-  siret: "992 525 576 00011",
+  siret: "992 525 576 00037",
+  rcs: "992 525 576 R.C.S. Bobigny",
   tva: "FR41 992 525 576",
+  insurance: "Assurance RC Pro : BPCE — 175176409 Q 001 — Île-de-France",
 };
 
 const TEXT_DARK: [number, number, number] = [17, 24, 39];
@@ -193,6 +195,7 @@ export function drawCompanyFooter(doc: jsPDF, margin = 19) {
     { text: COMPANY_INFO.phone, bold: false, size: 8.5 },
     { text: COMPANY_INFO.email, bold: false, size: 8.5 },
     { text: `${COMPANY_INFO.address}, ${COMPANY_INFO.city}`, bold: false, size: 8.5 },
+    { text: COMPANY_INFO.insurance, bold: false, size: 7.2 },
   ];
   const topBaseline = lastBaseline - (leftLines.length - 1) * lineHeight;
 
@@ -205,7 +208,7 @@ export function drawCompanyFooter(doc: jsPDF, margin = 19) {
 
   const rightLines = [
     `SIRET ${COMPANY_INFO.siret}`,
-    "RCS",
+    COMPANY_INFO.rcs,
     `N° TVA ${COMPANY_INFO.tva}`,
   ];
   doc.setFont("helvetica", "normal");
