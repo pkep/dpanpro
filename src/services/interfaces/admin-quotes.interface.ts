@@ -36,7 +36,7 @@ export interface AdminQuote {
   latitude: number | null;
   longitude: number | null;
 
-  category: InterventionCategory;
+  category: InterventionCategory | 'other';
   title: string;
   description: string | null;
   priority: InterventionPriority;

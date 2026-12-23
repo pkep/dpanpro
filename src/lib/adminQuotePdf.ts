@@ -107,7 +107,8 @@ export function buildAdminQuotePdf(quote: AdminQuote): { blob: Blob; base64: str
   y += 4;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
-  const objectLine = `${CATEGORY_LABELS[quote.category] ?? quote.category} — ${quote.title}`;
+  const categoryLabel = quote.category === 'other' ? 'Autre' : CATEGORY_LABELS[quote.category];
+  const objectLine = `${categoryLabel} — ${quote.title}`;
   const objectLines = doc.splitTextToSize(objectLine, pageWidth - margin * 2);
   doc.text(objectLines, margin, y);
   y += objectLines.length * 4 + 2;
