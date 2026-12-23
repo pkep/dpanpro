@@ -2954,6 +2954,54 @@ export type Database = {
           },
         ]
       }
+      quote_lines: {
+        Row: {
+          base_price: number
+          calculated_price: number
+          created_at: string
+          description: string | null
+          display_order: number
+          id: string
+          label: string
+          line_type: string
+          multiplier: number
+          quote_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          base_price?: number
+          calculated_price?: number
+          created_at?: string
+          description?: string | null
+          display_order?: number
+          id?: string
+          label: string
+          line_type: string
+          multiplier?: number
+          quote_id: string
+        }
+        Update: {
+          base_price?: number
+          calculated_price?: number
+          created_at?: string
+          description?: string | null
+          display_order?: number
+          id?: string
+          label?: string
+          line_type?: string
+          multiplier?: number
+          quote_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quote_lines_quote_id_fkey"
+            columns: ["quote_id"]
+            isOneToOne: false
+            referencedRelation: "quotes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       quote_modification_items: {
         Row: {
           created_at: string
@@ -3065,6 +3113,169 @@ export type Database = {
             columns: ["intervention_id"]
             isOneToOne: false
             referencedRelation: "interventions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quotes: {
+        Row: {
+          address: string | null
+          b2b_partner_id: string | null
+          billing_type: string
+          category: string
+          city: string | null
+          client_email: string | null
+          client_first_name: string | null
+          client_id: string | null
+          client_last_name: string | null
+          client_notes: string | null
+          client_phone: string | null
+          company_name: string | null
+          created_at: string
+          created_by: string | null
+          currency: string
+          description: string | null
+          id: string
+          latitude: number | null
+          longitude: number | null
+          notes: string | null
+          payment_terms: string | null
+          postal_code: string | null
+          priority: string
+          promoted_at: string | null
+          promoted_intervention_id: string | null
+          questionnaire_answers: Json | null
+          reference: string
+          sent_at: string | null
+          siret: string | null
+          status: string
+          technician_id: string | null
+          title: string
+          total_ht: number
+          total_ttc: number
+          updated_at: string
+          valid_until: string
+          vat_amount: number
+          vat_number: string | null
+          vat_rate: number
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          b2b_partner_id?: string | null
+          billing_type?: string
+          category: string
+          city?: string | null
+          client_email?: string | null
+          client_first_name?: string | null
+          client_id?: string | null
+          client_last_name?: string | null
+          client_notes?: string | null
+          client_phone?: string | null
+          company_name?: string | null
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          description?: string | null
+          id?: string
+          latitude?: number | null
+          longitude?: number | null
+          notes?: string | null
+          payment_terms?: string | null
+          postal_code?: string | null
+          priority?: string
+          promoted_at?: string | null
+          promoted_intervention_id?: string | null
+          questionnaire_answers?: Json | null
+          reference: string
+          sent_at?: string | null
+          siret?: string | null
+          status?: string
+          technician_id?: string | null
+          title: string
+          total_ht?: number
+          total_ttc?: number
+          updated_at?: string
+          valid_until?: string
+          vat_amount?: number
+          vat_number?: string | null
+          vat_rate?: number
+        }
+        Update: {
+          address?: string | null
+          b2b_partner_id?: string | null
+          billing_type?: string
+          category?: string
+          city?: string | null
+          client_email?: string | null
+          client_first_name?: string | null
+          client_id?: string | null
+          client_last_name?: string | null
+          client_notes?: string | null
+          client_phone?: string | null
+          company_name?: string | null
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          description?: string | null
+          id?: string
+          latitude?: number | null
+          longitude?: number | null
+          notes?: string | null
+          payment_terms?: string | null
+          postal_code?: string | null
+          priority?: string
+          promoted_at?: string | null
+          promoted_intervention_id?: string | null
+          questionnaire_answers?: Json | null
+          reference?: string
+          sent_at?: string | null
+          siret?: string | null
+          status?: string
+          technician_id?: string | null
+          title?: string
+          total_ht?: number
+          total_ttc?: number
+          updated_at?: string
+          valid_until?: string
+          vat_amount?: number
+          vat_number?: string | null
+          vat_rate?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quotes_b2b_partner_id_fkey"
+            columns: ["b2b_partner_id"]
+            isOneToOne: false
+            referencedRelation: "b2b_partners"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotes_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotes_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotes_promoted_intervention_id_fkey"
+            columns: ["promoted_intervention_id"]
+            isOneToOne: false
+            referencedRelation: "interventions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotes_technician_id_fkey"
+            columns: ["technician_id"]
+            isOneToOne: false
+            referencedRelation: "users"
             referencedColumns: ["id"]
           },
         ]
