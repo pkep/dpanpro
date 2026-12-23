@@ -36,62 +36,63 @@ function normalizeStringList(value: unknown): string[] {
 
 class SupabasePartnersService implements IPartnersService{
   async submitApplication(data: PartnerApplicationData): Promise<void> {
-    // First, create the user with role 'technician' and is_active = false
-    const { data: newUser, error: userError } = await (supabase
-      .from('users') as any)
-      .insert({
+    // Atomic SECURITY DEFINER RPC (V79): RLS blocks direct anon INSERTs on users/partner_applications.
+    const { data: application, error } = await (supabase as any).rpc('submit_technician_application', {
+      p_application: {
+        firstName: data.firstName,
+        lastName: data.lastName,
         email: data.email,
-        first_name: data.firstName,
-        last_name: data.lastName,
         phone: data.phone,
-        role: 'technician',
-        is_active: false,
-      })
-      .select('id')
-      .single();
-
-    if (userError) {
-      if (userError.code === '23505') {
-        throw new Error('Cette adresse email est déjà utilisée');
-      }
-      throw userError;
-    }
-
-    // Then create the partner application linked to the user
-    const { error: applicationError } = await (supabase
-      .from('partner_applications') as any)
-      .insert({
-        user_id: newUser.id,
         address: data.address,
-        postal_code: data.postalCode,
+        postalCode: data.postalCode,
         city: data.city,
-        company_name: data.companyName,
+        companyName: data.companyName,
         siren: data.siren,
-        legal_status: data.legalStatus,
-        vehicle_types: data.vehicleTypes,
-        ape_code: data.apeCode,
-        vat_number: normalizeVatNumber(data.vatNumber),
-        zone: normalizeZones(data.zones),
+        apeCode: data.apeCode,
+        vatNumber: normalizeVatNumber(data.vatNumber),
+        legalStatus: data.legalStatus,
+        vehicleTypes: data.vehicleTypes,
+        zones: normalizeZones(data.zones),
         skills: data.skills,
         certifications: data.certifications,
-        years_experience: data.yearsExperience,
+        yearsExperience: data.yearsExperience,
         presentation: data.presentation,
-        terms_accepted: data.termsAccepted,
-        data_accuracy_confirmed: data.dataAccuracyConfirmed,
-      } as Record<string, unknown>);
+        availability: data.availability,
+        birthDate: data.birthDate,
+        birthPlace: data.birthPlace,
+        insuranceCompany: data.insuranceCompany,
+        insurancePolicyNumber: data.insurancePolicyNumber,
+        insuranceExpiryDate: data.insuranceExpiryDate,
+        hasDecennialInsurance: data.hasDecennialInsurance,
+        bankAccountHolder: data.bankAccountHolder,
+        bankName: data.bankName,
+        iban: data.iban,
+        bic: data.bic,
+        termsAccepted: data.termsAccepted,
+        dataAccuracyConfirmed: data.dataAccuracyConfirmed,
+      },
+    });
 
-    if (applicationError) {
-      // If application creation fails, we should delete the user we just created
-      await (supabase.from('users') as any).delete().eq('id', newUser.id);
-      throw applicationError;
+    if (error) {
+      const message = error.message || '';
+      if (
+        error.code === '23505'
+        || message.includes('EMAIL_ALREADY_USED')
+        || message.toLowerCase().includes('déjà utilisée')
+      ) {
+        throw new Error('Cette adresse email est déjà utilisée');
+      }
+      throw error;
     }
 
+    const newUserId: string | undefined = application?.user_id;
+    if (!newUserId) return;
+
     // Send an email to new technician
-    await services.notifications.notifyWelcomeJobTechnician(newUser.id);
+    await services.notifications.notifyWelcomeJobTechnician(newUserId);
 
-    // Send an email notification to admins about the new application (handled by backend trigger or separate call)
-    await services.notifications.notifyManagerAfterJobTechnician(newUser.id);
-
+    // Send an email notification to admins about the new application
+    await services.notifications.notifyManagerAfterJobTechnician(newUserId);
   }
 
   async getPartnerProfile(userId: string): Promise<{
@@ -119,7 +120,6 @@ class SupabasePartnersService implements IPartnersService{
       skills: string[];
       yearsExperience: number;
       presentation: string;
-      motivation: string;
       bankAccountHolder: string;
       bankName: string;
       iban: string;
@@ -169,7 +169,6 @@ class SupabasePartnersService implements IPartnersService{
         skills: appData.skills,
         yearsExperience: appData.years_experience,
         presentation: appData.presentation,
-        motivation: (appData as { motivation?: string | null }).motivation ?? "",
         bankAccountHolder: appData.bank_account_holder,
         bankName: appData.bank_name,
         iban: appData.iban,
