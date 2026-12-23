@@ -3,6 +3,7 @@ export interface SendEmailArgs {
   subject: string;
   html: string;
   replyTo?: string;
+  attachments?: Array<{ filename: string; content: string }>;
 }
 
 export interface SendEmailResult {
@@ -31,6 +32,7 @@ export async function sendResendEmail(args: SendEmailArgs): Promise<SendEmailRes
         subject: args.subject,
         html: args.html,
         ...(args.replyTo ? { reply_to: args.replyTo } : {}),
+        ...(args.attachments && args.attachments.length ? { attachments: args.attachments } : {}),
       }),
     });
     if (!response.ok) {
