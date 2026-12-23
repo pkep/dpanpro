@@ -3,6 +3,7 @@ import type { InterventionCategory, InterventionPriority } from '@/types/interve
 export type AdminQuoteStatus = 'draft' | 'sent' | 'promoted' | 'cancelled';
 export type AdminQuoteBillingType = 'client' | 'b2b';
 export type AdminQuoteLineType = 'displacement' | 'security' | 'repair' | 'equipment' | 'service' | 'other';
+export type AdminQuoteCategory = InterventionCategory | 'other';
 
 export interface AdminQuoteLine {
   id: string;
@@ -36,7 +37,7 @@ export interface AdminQuote {
   latitude: number | null;
   longitude: number | null;
 
-  category: InterventionCategory;
+  category: AdminQuoteCategory;
   title: string;
   description: string | null;
   priority: InterventionPriority;
@@ -85,7 +86,7 @@ export interface AdminQuoteInput {
   city?: string;
   latitude?: number | null;
   longitude?: number | null;
-  category: InterventionCategory;
+  category: AdminQuoteCategory;
   title: string;
   description?: string;
   priority?: InterventionPriority;

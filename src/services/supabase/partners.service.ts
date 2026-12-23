@@ -120,6 +120,7 @@ class SupabasePartnersService implements IPartnersService{
       skills: string[];
       yearsExperience: number;
       presentation: string;
+      motivation: string;
       bankAccountHolder: string;
       bankName: string;
       iban: string;
@@ -169,6 +170,7 @@ class SupabasePartnersService implements IPartnersService{
         skills: appData.skills,
         yearsExperience: appData.years_experience,
         presentation: appData.presentation,
+        motivation: (appData as { motivation?: string | null }).motivation ?? appData.presentation ?? '',
         bankAccountHolder: appData.bank_account_holder,
         bankName: appData.bank_name,
         iban: appData.iban,
