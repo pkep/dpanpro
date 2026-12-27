@@ -13,8 +13,7 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { firstDayOfMonth, lastDayOfMonth, monthLabel, isLastDayOfMonthParis, b2bInvoicePath } from "../_shared/b2b-period.ts";
 import { buildInvoiceB2bMonthlyPdfBase64 } from "../_shared/pdf/invoice-b2b-monthly.ts";
-import { buildB2bMonthlyLines } from "../_shared/b2b-lines.ts";
-import { computeB2bVat } from "../_shared/b2b-vat.ts";
+import { buildB2bMonthlyLines, computeB2bLinesTotals } from "../_shared/b2b-lines.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -81,7 +80,7 @@ serve(async (req) => {
 
         const { data: interventions, error: iErr } = await supabase
           .from("interventions")
-          .select("id, category, description, questionnaire_answers, final_price, estimated_price, completed_at, tracking_code, b2b_order_reference, address, postal_code, city, technician_id, invoice_number")
+          .select("id, category, description, questionnaire_answers, final_price, estimated_price, completed_at, tracking_code, b2b_order_reference, address, postal_code, city, technician_id, invoice_number, vat_rate")
           .eq("b2b_partner_id", partner.id)
           .is("b2b_invoice_id", null)
           .eq("status", "completed")
@@ -96,8 +95,8 @@ serve(async (req) => {
         }
 
         const lines = await buildB2bMonthlyLines(supabase, interventions as any[], partner.construction_company === true);
-        const totalHt = Math.round(lines.reduce((s, l) => s + l.amount, 0) * 100) / 100;
-        const vat = computeB2bVat(totalHt, partner.construction_company === true);
+        const totals = computeB2bLinesTotals(lines, partner.construction_company === true);
+        const { totalHt, vatAmount, totalTtc } = totals;
         const number = `B2B-${month.replace("-", "")}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
 
         const { data: invoice, error: invErr } = await supabase
@@ -109,8 +108,8 @@ serve(async (req) => {
             period_end: periodEnd,
             status: "draft",
             total_ht: totalHt,
-            vat_amount: vat.vatAmount,
-            total_ttc: vat.totalTtc,
+            vat_amount: vatAmount,
+            total_ttc: totalTtc,
             created_by: body?.actorId ?? null,
           })
           .select()
@@ -123,6 +122,7 @@ serve(async (req) => {
             intervention_id: l.interventionId,
             label: l.label,
             amount: l.amount,
+            vat_rate: l.vatRate ?? (partner.construction_company === true ? 0 : 20),
             details: {
               interventionDate: l.interventionDate,
               externalRef: l.externalRef,
@@ -148,8 +148,8 @@ serve(async (req) => {
             partner,
             lines,
             totalHt,
-            vat: vat.vatAmount,
-            totalTtc: vat.totalTtc,
+            vat: vatAmount,
+            totalTtc,
           });
           const path = b2bInvoicePath(partner.company_name, partner.id, periodEnd);
           const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, base64ToUint8Array(base64), {

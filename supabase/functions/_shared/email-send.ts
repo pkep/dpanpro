@@ -1,5 +1,6 @@
 export interface SendEmailArgs {
   to: string[];
+  cc?: string[];
   subject: string;
   html: string;
   replyTo?: string;
@@ -14,6 +15,8 @@ export interface SendEmailResult {
 export async function sendResendEmail(args: SendEmailArgs): Promise<SendEmailResult> {
   const recipients = [...new Set(args.to.map((e) => e.trim()).filter(Boolean))];
   if (recipients.length === 0) return { ok: false, error: "Aucun destinataire" };
+  const cc = [...new Set((args.cc ?? []).map((e) => e.trim()).filter(Boolean))]
+    .filter((e) => !recipients.includes(e));
 
   const apiKey = Deno.env.get("RESEND_API_KEY");
   if (!apiKey) return { ok: false, error: "RESEND_API_KEY non configuré" };
@@ -29,6 +32,7 @@ export async function sendResendEmail(args: SendEmailArgs): Promise<SendEmailRes
       body: JSON.stringify({
         from: `Depan.Pro <${fromEmail}>`,
         to: recipients,
+        ...(cc.length ? { cc } : {}),
         subject: args.subject,
         html: args.html,
         ...(args.replyTo ? { reply_to: args.replyTo } : {}),

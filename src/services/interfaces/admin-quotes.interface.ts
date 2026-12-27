@@ -53,6 +53,7 @@ export interface AdminQuote {
   notes: string | null;
   paymentTerms: string | null;
   questionnaireAnswers: string[];
+  extraEmails: string[];
 
   sentAt: string | null;
   promotedAt: string | null;
@@ -96,6 +97,10 @@ export interface AdminQuoteInput {
   notes?: string;
   paymentTerms?: string;
   questionnaireAnswers?: string[];
+  /** Taux TVA (B2B uniquement : 0 ou 20). */
+  vatRate?: number | null;
+  /** Destinataires supplémentaires (CC, max 3). */
+  extraEmails?: string[];
   lines: AdminQuoteLineInput[];
 }
 

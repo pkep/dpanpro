@@ -13,12 +13,14 @@ import {
   measureInlineSegments,
   type InlineTextSegment,
 } from "./document-layout.ts";
-import { computeB2bVat } from "../b2b-vat.ts";
+import { resolveB2bVatRate } from "../b2b-vat.ts";
 
 export interface B2bInvoiceLine {
   interventionId: string;
   label: string;
   amount: number;
+  /** Taux TVA appliqué à la ligne (0 ou 20). Défaut : règle partenaire. */
+  vatRate?: number;
   /** Snapshot d'intervention pour la facture mensuelle. */
   interventionDate?: string | null;
   externalRef?: string | null;
@@ -106,10 +108,27 @@ export function buildInvoiceB2bMonthlyPdfBase64(data: B2bInvoicePdfInput): strin
   const textWidth = contentWidth - amountWidth - 3;
   const footerTop = pageHeight - 32;
 
-  const { vatExempt, vatRate, vatAmount, totalTtc } = computeB2bVat(
-    data.totalHt,
-    data.partner.construction_company === true,
-  );
+  const constructionCompany = data.partner.construction_company === true;
+  const baseByRate = new Map<number, number>();
+  for (const line of data.lines) {
+    const rate = resolveB2bVatRate(line.vatRate, constructionCompany);
+    const amount = Number(line.amount ?? 0);
+    baseByRate.set(rate, (baseByRate.get(rate) ?? 0) + amount);
+  }
+  if (baseByRate.size === 0) {
+    baseByRate.set(constructionCompany ? 0 : 20, Number(data.totalHt ?? 0));
+  }
+  const vatLines = [...baseByRate.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([rate, base]) => {
+      const baseHt = Math.round(base * 100) / 100;
+      return { rate, baseHt, vatAmount: Math.round(baseHt * (rate / 100) * 100) / 100 };
+    });
+  const vatAmount = Math.round(vatLines.reduce((sum, l) => sum + l.vatAmount, 0) * 100) / 100;
+  const totalTtc = Math.round((Number(data.totalHt ?? 0) + vatAmount) * 100) / 100;
+  const anyZero = vatLines.some((l) => l.rate === 0);
+  const vatAutoliquidation = anyZero && constructionCompany;
+  const vatNonApplicable = anyZero && !constructionCompany;
   const emissionDate = formatFrDate(data.generatedAt ?? new Date().toISOString());
   const periodStart = formatFrDate(data.periodStart);
   const periodEnd = formatFrDate(data.periodEnd);
@@ -344,11 +363,21 @@ export function buildInvoiceB2bMonthlyPdfBase64(data: B2bInvoicePdfInput): strin
   doc.setFont("helvetica", "normal");
   doc.setTextColor(...TEXT_BODY);
   doc.text("Échéance : à réception de la facture", left, totalsTop);
-  if (vatExempt) {
+  if (vatAutoliquidation) {
     doc.setFontSize(8.5);
     drawWrapped(
       doc,
       "TVA non applicable — autoliquidation par le preneur (art. 283-2 nonies du CGI).",
+      left,
+      totalsTop + 10,
+      60,
+      4.2,
+    );
+  } else if (vatNonApplicable) {
+    doc.setFontSize(8.5);
+    drawWrapped(
+      doc,
+      "TVA non applicable pour les prestations concernées (taux 0 %).",
       left,
       totalsTop + 10,
       60,
@@ -364,9 +393,11 @@ export function buildInvoiceB2bMonthlyPdfBase64(data: B2bInvoicePdfInput): strin
   doc.text("TOTAL HT", totalsX, ty);
   doc.text(money(data.totalHt), right, ty, { align: "right" });
   ty += 6;
-  doc.text(`TVA (${vatRate} %)`, totalsX, ty);
-  doc.text(money(vatAmount), right, ty, { align: "right" });
-  ty += 6;
+  for (const vatLine of vatLines) {
+    doc.text(`TVA (${vatLine.rate} %)`, totalsX, ty);
+    doc.text(money(vatLine.vatAmount), right, ty, { align: "right" });
+    ty += 6;
+  }
   doc.setDrawColor(...TEXT_DARK);
   doc.setLineWidth(0.4);
   doc.line(totalsX, ty - 3, right, ty - 3);

@@ -4,7 +4,6 @@ import { ensureDocumentNumber } from "../document-number.ts";
 import { renderDocumentPdf } from "./document-layout.ts";
 import { invoiceB2bSingleConfig } from "./invoice-b2b-single.ts";
 import { invoiceB2cConfig } from "./invoice-b2c.ts";
-import { computeB2bVat } from "../b2b-vat.ts";
 import { resolveInterventionDetail } from "../intervention-detail.ts";
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -153,11 +152,22 @@ export async function renderInvoicePdf(interventionId: string) {
     const baseTotal = quoteLines.reduce((s: number, l: any) => s + Number(l.calculated_price), 0);
     const additionalTotal = mods.reduce((s: number, m: any) => s + Number(m.total_additional_amount), 0);
     const totalHT = baseTotal + additionalTotal;
-    const b2bVat = isB2b ? computeB2bVat(totalHT, constructionCompany) : null;
-    const vatExempt = b2bVat?.vatExempt ?? false;
-    if (b2bVat) vatRate = b2bVat.vatRate;
-    const tva = b2bVat ? b2bVat.vatAmount : totalHT * (vatRate / 100);
-    const totalTTC = b2bVat ? b2bVat.totalTtc : totalHT + tva;
+    let vatExempt = false;
+    let vatAutoliquidation = false;
+    let tva: number;
+    let totalTTC: number;
+    if (isB2b) {
+      vatRate = intervention.vat_rate != null
+        ? Number(intervention.vat_rate)
+        : (constructionCompany ? 0 : 20);
+      vatExempt = vatRate === 0;
+      vatAutoliquidation = vatExempt && constructionCompany;
+      tva = Math.round(totalHT * (vatRate / 100) * 100) / 100;
+      totalTTC = Math.round((totalHT + tva) * 100) / 100;
+    } else {
+      tva = Math.round(totalHT * (vatRate / 100) * 100) / 100;
+      totalTTC = Math.round((totalHT + tva) * 100) / 100;
+    }
 
     const invoiceDate = intervention.invoice_signed_at
       ? new Date(intervention.invoice_signed_at)
@@ -217,6 +227,7 @@ export async function renderInvoicePdf(interventionId: string) {
       vat: tva,
       totalTTC,
       vatExempt,
+      vatAutoliquidation,
       // Facture : pas de conditions générales ni de bloc signature.
     });
     const invoiceFileName = `facture-${invoiceNumber}.pdf`;

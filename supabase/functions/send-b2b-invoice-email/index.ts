@@ -47,7 +47,7 @@ serve(async (req) => {
       construction_company?: boolean;
     };
     const partner = (invoice as { b2b_partners?: PartnerRow } & Record<string, unknown>).b2b_partners;
-    const vatExempt = partner?.construction_company === true;
+    const vatExempt = partner?.construction_company === true && Number(invoice.vat_amount ?? 0) === 0;
     const to = partner?.contact_email;
     if (!to) throw new Error("Aucun e-mail de contact pour ce partenaire");
 

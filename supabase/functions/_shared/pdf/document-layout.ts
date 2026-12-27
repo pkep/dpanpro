@@ -59,6 +59,8 @@ export interface PdfDocumentData {
   vat: number;
   totalTTC: number;
   vatExempt: boolean;
+  /** Autoliquidation BTP (0 %) : mention légale dédiée. */
+  vatAutoliquidation?: boolean;
   /** Optionnel : absent pour les factures (pas de conditions générales). */
   conditionsTitle?: string | null;
   conditionsLines?: string[];
@@ -391,7 +393,7 @@ export function renderDocumentPdf(data: PdfDocumentData): string {
     doc.text(`Le ${shortDate(sigDate)} à ${data.signature.place || data.city}`, left, leftY);
   }
 
-  // Mention légale d'autoliquidation (factures et devis B2B construction).
+  // Mention légale à 0 % (autoliquidation BTP ou TVA non applicable).
   if (data.vatExempt) {
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8.5);
@@ -399,7 +401,9 @@ export function renderDocumentPdf(data: PdfDocumentData): string {
     const noteY = leftY > bottomY ? leftY + 4 : leftY;
     wrapped(
       doc,
-      "TVA non applicable — autoliquidation par le preneur (art. 283-2 nonies du CGI).",
+      data.vatAutoliquidation
+        ? "TVA non applicable — autoliquidation par le preneur (art. 283-2 nonies du CGI)."
+        : "TVA non applicable.",
       left,
       noteY,
       95,

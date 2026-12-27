@@ -17,6 +17,8 @@ export interface VatRateSource {
   constructionCompany?: boolean;
   service?: VatRateServiceSource | null;
   isCompany?: boolean;
+  /** Taux explicite (devis admin B2B) : 0 ou 20 uniquement. */
+  vatRateOverride?: number | null;
 }
 
 /** Résout le taux de TVA applicable à un devis / une facture. */
@@ -25,8 +27,10 @@ export function resolveVatRate({
   constructionCompany = false,
   service,
   isCompany = false,
+  vatRateOverride = null,
 }: VatRateSource): number {
   if (isB2b) {
+    if (vatRateOverride === 0 || vatRateOverride === B2B_VAT_RATE) return vatRateOverride;
     return constructionCompany ? 0 : B2B_VAT_RATE;
   }
   if (isCompany) {

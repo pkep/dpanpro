@@ -1,5 +1,5 @@
 import type { B2bInvoiceLine } from "./pdf/invoice-b2b-monthly.ts";
-import { toB2bHtFromTtc } from "./b2b-vat.ts";
+import { resolveB2bVatRate, toHtFromTtcAtRate } from "./b2b-vat.ts";
 import { resolveInterventionDetail } from "./intervention-detail.ts";
 
 type InterventionRow = {
@@ -17,6 +17,7 @@ type InterventionRow = {
   city?: string | null;
   technician_id?: string | null;
   invoice_number?: string | null;
+  vat_rate?: number | null;
 };
 
 /** Construit les lignes détaillées de la facture mensuelle B2B. */
@@ -61,10 +62,12 @@ export async function buildB2bMonthlyLines(
     const cityPostal = [i.city, i.postal_code].filter(Boolean).join(" ");
     const address = [i.address, cityPostal].filter(Boolean).join(", ");
     const reference = i.tracking_code || i.id;
+    const vatRate = resolveB2bVatRate(i.vat_rate, constructionCompany);
     return {
       interventionId: i.id,
       label: `Prestation de services en sous-traitance - Référence ${reference}`,
-      amount: toB2bHtFromTtc(Number(i.final_price ?? i.estimated_price ?? 0), constructionCompany),
+      amount: toHtFromTtcAtRate(Number(i.final_price ?? i.estimated_price ?? 0), vatRate),
+      vatRate,
       interventionDate: i.completed_at ? String(i.completed_at).slice(0, 10) : null,
       externalRef: i.b2b_order_reference ?? null,
       address,
@@ -75,4 +78,23 @@ export async function buildB2bMonthlyLines(
       perServiceInvoiceNumber: i.invoice_number ?? null,
     };
   });
+}
+
+/** Totaux d'une facture mensuelle à partir des lignes (taux par ligne, fallback partenaire). */
+export function computeB2bLinesTotals(
+  lines: B2bInvoiceLine[],
+  constructionCompany = false,
+): { totalHt: number; vatAmount: number; totalTtc: number } {
+  let totalHt = 0;
+  let vatAmount = 0;
+  for (const line of lines) {
+    const ht = Math.round(Number(line.amount ?? 0) * 100) / 100;
+    const rate = resolveB2bVatRate(line.vatRate, constructionCompany);
+    const vat = Math.round(ht * (rate / 100) * 100) / 100;
+    totalHt += ht;
+    vatAmount += vat;
+  }
+  totalHt = Math.round(totalHt * 100) / 100;
+  vatAmount = Math.round(vatAmount * 100) / 100;
+  return { totalHt, vatAmount, totalTtc: Math.round((totalHt + vatAmount) * 100) / 100 };
 }

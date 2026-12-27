@@ -2,7 +2,6 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { renderDocumentPdf } from "./document-layout.ts";
 import { quoteB2bConfig } from "./quote-b2b.ts";
 import { quoteB2cConfig } from "./quote-b2c.ts";
-import { computeB2bVat } from "../b2b-vat.ts";
 
 const CATEGORY_LABELS: Record<string, string> = {
   locksmith: "Serrurerie",
@@ -69,17 +68,11 @@ export async function renderAdminQuotePdf(
 
   const isB2b = quote.billing_type === "b2b" || Boolean(quote.b2b_partner_id);
   const totalHT = Number(quote.total_ht ?? 0);
-  let vatRate = Number(quote.vat_rate ?? 0);
-  let vatAmount = Number(quote.vat_amount ?? 0);
-  let totalTTC = Number(quote.total_ttc ?? 0);
-  let vatExempt = false;
-  if (isB2b) {
-    const b2bVat = computeB2bVat(totalHT, constructionCompany);
-    vatRate = b2bVat.vatRate;
-    vatAmount = b2bVat.vatAmount;
-    totalTTC = b2bVat.totalTtc;
-    vatExempt = b2bVat.vatExempt;
-  }
+  const vatRate = Number(quote.vat_rate ?? 0);
+  const vatAmount = Number(quote.vat_amount ?? 0);
+  const totalTTC = Number(quote.total_ttc ?? 0);
+  const vatExempt = isB2b && vatRate === 0;
+  const vatAutoliquidation = vatExempt && constructionCompany;
 
   const firstName = String(quote.client_first_name ?? "").trim();
   const lastName = String(quote.client_last_name ?? "").trim();
@@ -147,6 +140,7 @@ export async function renderAdminQuotePdf(
     vat: vatAmount,
     totalTTC,
     vatExempt,
+    vatAutoliquidation,
     conditionsTitle: "Conditions générales :",
     conditionsLines,
     signature: {

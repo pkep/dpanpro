@@ -61,6 +61,7 @@ function mapQuote(row: Record<string, unknown>, lines: AdminQuoteLine[]): AdminQ
     notes: (row.notes as string) ?? null,
     paymentTerms: (row.payment_terms as string) ?? null,
     questionnaireAnswers: Array.isArray(row.questionnaire_answers) ? row.questionnaire_answers as string[] : [],
+    extraEmails: Array.isArray(row.extra_emails) ? (row.extra_emails as unknown[]).filter((e): e is string => typeof e === 'string') : [],
     sentAt: (row.sent_at as string) ?? null,
     promotedAt: (row.promoted_at as string) ?? null,
     promotedInterventionId: (row.promoted_intervention_id as string) ?? null,
@@ -116,8 +117,35 @@ async function resolveClient(input: AdminQuoteInput): Promise<{
   return { clientId, billingType, b2bPartnerId };
 }
 
+const MAX_EXTRA_EMAILS = 3;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function normalizeExtraEmails(raw: unknown, clientEmail?: string | null): string[] {
+  if (!Array.isArray(raw)) return [];
+  const client = (clientEmail ?? '').trim().toLowerCase();
+  const result: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const email = item.trim().toLowerCase();
+    if (!email || email === client) continue;
+    if (!EMAIL_PATTERN.test(email)) throw new Error(`Adresse email supplémentaire invalide : ${item.trim()}`);
+    if (!result.includes(email)) result.push(email);
+  }
+  if (result.length > MAX_EXTRA_EMAILS) {
+    throw new Error(`Maximum ${MAX_EXTRA_EMAILS} destinataires supplémentaires`);
+  }
+  return result;
+}
+
 async function resolveVatRate(input: AdminQuoteInput, billingType: AdminQuoteBillingType, b2bPartnerId: string | null): Promise<number> {
   if (billingType === 'b2b') {
+    if (input.vatRate != null) {
+      const requested = Number(input.vatRate);
+      if (requested !== 0 && requested !== 20) {
+        throw new Error('Taux de TVA B2B invalide (0 ou 20 uniquement)');
+      }
+      return requested;
+    }
     if (!b2bPartnerId) return 20;
     const { data: partner } = await db
       .from('b2b_partners').select('construction_company').eq('id', b2bPartnerId).maybeSingle();
@@ -205,7 +233,8 @@ class SupabaseAdminQuotesService implements IAdminQuotesService {
         || (quote.companyName || '').toLowerCase().includes(q)
         || (quote.address || '').toLowerCase().includes(q)
         || (quote.city || '').toLowerCase().includes(q)
-        || quote.title.toLowerCase().includes(q));
+        || quote.title.toLowerCase().includes(q)
+        || quote.extraEmails.some((email) => email.toLowerCase().includes(q)));
   }
 
   async getQuote(id: string): Promise<AdminQuote> {
@@ -220,6 +249,7 @@ class SupabaseAdminQuotesService implements IAdminQuotesService {
   async createQuote(input: AdminQuoteInput): Promise<AdminQuote> {
     const resolved = await resolveClient(input);
     const vatRate = await resolveVatRate(input, resolved.billingType, resolved.b2bPartnerId);
+    const extraEmails = normalizeExtraEmails(input.extraEmails, input.clientEmail);
     const totals = computeTotals(input.lines, vatRate);
     let quoteId: string | null = null;
     for (let attempt = 0; attempt < 5 && !quoteId; attempt++) {
@@ -258,6 +288,7 @@ class SupabaseAdminQuotesService implements IAdminQuotesService {
           notes: input.notes?.trim() || null,
           payment_terms: input.paymentTerms?.trim() || null,
           questionnaire_answers: input.questionnaireAnswers && input.questionnaireAnswers.length ? input.questionnaireAnswers : null,
+          extra_emails: extraEmails,
         })
         .select('id')
         .single();
@@ -279,6 +310,12 @@ class SupabaseAdminQuotesService implements IAdminQuotesService {
     }
     const resolved = await resolveClient(input);
     const vatRate = await resolveVatRate(input, resolved.billingType, resolved.b2bPartnerId);
+    const extraEmails = normalizeExtraEmails(input.extraEmails, input.clientEmail);
+    if (existing.status === 'sent') {
+      const same = existing.extraEmails.length === extraEmails.length
+        && existing.extraEmails.every((email, index) => email === extraEmails[index]);
+      if (!same) throw new Error('Les destinataires supplémentaires ne sont plus modifiables après envoi');
+    }
     const totals = computeTotals(input.lines, vatRate);
     const { error } = await db.from('quotes').update({
       client_id: resolved.clientId,
@@ -310,6 +347,7 @@ class SupabaseAdminQuotesService implements IAdminQuotesService {
       notes: input.notes?.trim() || null,
       payment_terms: input.paymentTerms?.trim() || null,
       questionnaire_answers: input.questionnaireAnswers && input.questionnaireAnswers.length ? input.questionnaireAnswers : null,
+      extra_emails: extraEmails,
       updated_at: new Date().toISOString(),
     }).eq('id', id);
     if (error) throw error;

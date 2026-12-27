@@ -100,6 +100,7 @@ serve(async (req) => {
         billing_type: quote.billing_type || "client",
         b2b_partner_id: quote.b2b_partner_id,
         b2b_order_reference: body.b2bOrderReference || null,
+        vat_rate: quote.billing_type === "b2b" && quote.vat_rate != null ? Number(quote.vat_rate) : null,
         technician_id: technicianId,
         scheduled_at: scheduledAt,
         estimated_price: totalTtc,
