@@ -263,3 +263,12 @@ export function buildInterventionCancelledTechnicianSms(
   const ref = data.trackingCode ? ` Ref: ${data.trackingCode}.` : "";
   return `${PREFIX} Mission annulée - ${data.categoryLabel} à ${data.city}. Vous n’avez plus besoin d’intervenir.${ref}`;
 }
+
+// ── B2B qualification code (phone verification) ─────────────────────
+interface B2bQualificationCodeSmsData {
+  code: string;
+}
+
+export function buildB2bQualificationCodeSms(data: B2bQualificationCodeSmsData): string {
+  return `${PREFIX} Votre code de vérification est ${data.code}. Valable 10 minutes. Ne le communiquez à personne.`;
+}

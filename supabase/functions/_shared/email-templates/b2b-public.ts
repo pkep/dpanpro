@@ -1,4 +1,5 @@
 import { wrapInBaseLayout } from "./base-layout.ts";
+import { ACTIVITY_TYPE_LABELS, MANAGED_SITES_LABELS } from "../b2b-qualification.ts";
 import { button, infoTable, notice, paragraph, signoff } from "./components.ts";
 
 export interface B2bContactRequestData {
@@ -225,6 +226,138 @@ export function buildB2bEmailChangeCodeEmail(data: {
     html: wrapInBaseLayout({
       headerTitle: "Modification de votre adresse",
       headerSubtitle: "Code de vérification",
+      bodyContent,
+    }),
+  };
+}
+
+
+// ── Qualification partenaire B2B (parcours public) ──────────────────────────
+
+export function buildB2bQualificationVerifyEmail(data: {
+  firstName: string;
+  companyName?: string | null;
+  verifyUrl: string;
+  expiresHours?: number;
+}): { subject: string; html: string } {
+  const hours = data.expiresHours ?? 24;
+  const bodyContent = [
+    paragraph(`Bonjour ${data.firstName},`),
+    paragraph("Merci d’avoir complété votre demande d’ouverture de compte partenaire Dépan.Pro."),
+    data.companyName
+      ? paragraph(`Il ne reste qu’une étape pour <strong>${data.companyName}</strong> : confirmer votre adresse email professionnelle.`)
+      : paragraph("Il ne reste qu’une étape : confirmer votre adresse email professionnelle."),
+    button("Vérifier mon adresse email", data.verifyUrl),
+    notice(`Ce lien est valable ${hours} heures et ne peut être utilisé qu’une seule fois.`, "green"),
+    paragraph("Si vous n’êtes pas à l’origine de cette demande, ignorez simplement cet email."),
+    signoff(),
+  ].join("");
+  return {
+    subject: "Depan.Pro : Vérifiez votre adresse email",
+    html: wrapInBaseLayout({
+      headerTitle: "Vérifiez votre adresse email",
+      headerSubtitle: "Ouvrir un compte partenaire",
+      bodyContent,
+    }),
+  };
+}
+
+export function buildB2bQualificationReceivedEmail(data: {
+  firstName: string;
+  reference: string;
+  companyName?: string | null;
+  activityType?: string | null;
+  managedSitesCount?: string | null;
+}): { subject: string; html: string } {
+  const activityLabel = data.activityType
+    ? (ACTIVITY_TYPE_LABELS[data.activityType] ?? data.activityType)
+    : "—";
+  const sitesLabel = data.managedSitesCount
+    ? (MANAGED_SITES_LABELS[data.managedSitesCount] ?? data.managedSitesCount)
+    : "—";
+  const bodyContent = [
+    paragraph(`Bonjour ${data.firstName},`),
+    paragraph("Votre demande de compte partenaire Dépan.Pro a bien été envoyée."),
+    infoTable([
+      { label: "Référence", value: data.reference },
+      { label: "Société", value: data.companyName || "—" },
+      { label: "Type d’activité", value: activityLabel },
+      { label: "Sites gérés", value: sitesLabel },
+      { label: "Délai de réponse", value: "24 à 48 h ouvrées" },
+    ]),
+    notice("Notre équipe commerciale vérifie votre profil et revient vers vous sous 24 à 48 h ouvrées.", "green"),
+    paragraph("Pour ajouter une information, répondez directement à cet email."),
+    signoff(),
+  ].join("");
+  return {
+    subject: `Depan.Pro : Votre demande de profil est bien envoyée (${data.reference})`,
+    html: wrapInBaseLayout({
+      headerTitle: "Demande envoyée",
+      headerSubtitle: `Référence ${data.reference}`,
+      bodyContent,
+    }),
+  };
+}
+
+export function buildB2bQualificationRequestEmail(data: {
+  reference: string;
+  firstName: string;
+  lastName: string;
+  companyName?: string | null;
+  siret: string;
+  email: string;
+  phone: string;
+  activityType?: string | null;
+  managedSitesCount?: string | null;
+}): { subject: string; html: string } {
+  const name = `${data.firstName} ${data.lastName}`.trim();
+  const activityLabel = data.activityType
+    ? (ACTIVITY_TYPE_LABELS[data.activityType] ?? data.activityType)
+    : "—";
+  const sitesLabel = data.managedSitesCount
+    ? (MANAGED_SITES_LABELS[data.managedSitesCount] ?? data.managedSitesCount)
+    : "—";
+  const bodyContent = [
+    paragraph("Une nouvelle demande de qualification partenaire B2B est prête à être traitée."),
+    infoTable([
+      { label: "Référence", value: data.reference },
+      { label: "Société", value: data.companyName || "—" },
+      { label: "SIRET", value: data.siret },
+      { label: "Contact", value: name },
+      { label: "Email", value: data.email },
+      { label: "Téléphone", value: data.phone },
+      { label: "Type d’activité", value: activityLabel },
+      { label: "Sites gérés", value: sitesLabel },
+    ]),
+    paragraph("Retrouvez cette demande dans l’onglet « Prospects » de l’Espace B2B pour la valider ou la refuser."),
+  ].join("");
+  return {
+    subject: `Depan.Pro: [Prospect B2B] ${data.companyName || name} (${data.reference})`,
+    html: wrapInBaseLayout({
+      headerTitle: "Nouvelle demande de qualification B2B",
+      headerSubtitle: `${data.companyName || name} — ${data.reference}`,
+      bodyContent,
+    }),
+  };
+}
+
+export function buildB2bQualificationRejectedEmail(data: {
+  firstName: string;
+  reason?: string | null;
+}): { subject: string; html: string } {
+  const bodyContent = [
+    paragraph(`Bonjour ${data.firstName},`),
+    paragraph("Nous avons bien étudié votre demande d’ouverture de compte partenaire Dépan.Pro."),
+    paragraph("Après vérification, nous ne sommes pas en mesure de donner une suite favorable à votre demande pour le moment."),
+    data.reason ? notice(data.reason, "amber", "Motif") : "",
+    paragraph("Vous pouvez répondre directement à cet email si vous souhaitez apporter des précisions."),
+    signoff(),
+  ].join("");
+  return {
+    subject: "Depan.Pro : Réponse à votre demande de compte partenaire",
+    html: wrapInBaseLayout({
+      headerTitle: "Demande non retenue",
+      headerSubtitle: "Compte partenaire Dépan.Pro",
       bodyContent,
     }),
   };

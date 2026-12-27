@@ -4,7 +4,7 @@ import type {
   B2bPortalIntervention, B2bPortalFilters, B2bInterventionInput, B2bAccessCredentials,
   B2bMonthlyGenerationResult, B2bSite, B2bSiteInput, B2bDashboardData,
   B2bInterventionDetail, B2bSecuritySettings, B2bInvoicePaymentIntent,
-  B2bNotificationRecipient,
+  B2bNotificationRecipient, B2bNotificationAction, B2bQualificationRequest,
 } from '@/services/interfaces/b2b.interface';
 
 export class SpringB2bService implements IB2bService {
@@ -171,7 +171,7 @@ export class SpringB2bService implements IB2bService {
     return springHttp.get<B2bNotificationRecipient[]>('/b2b-notification-recipients');
   }
 
-  addNotificationRecipient(action: 'contact' | 'demo', email: string): Promise<B2bNotificationRecipient> {
+  addNotificationRecipient(action: B2bNotificationAction, email: string): Promise<B2bNotificationRecipient> {
     return springHttp.post<B2bNotificationRecipient>('/b2b-notification-recipients', { action, email });
   }
 
@@ -181,6 +181,31 @@ export class SpringB2bService implements IB2bService {
 
   async deleteNotificationRecipient(id: string): Promise<void> {
     await springHttp.delete(`/b2b-notification-recipients/${id}`);
+  }
+
+  getQualificationRequests(): Promise<B2bQualificationRequest[]> {
+    return springHttp.get<B2bQualificationRequest[]>('/b2b-qualification-requests');
+  }
+
+  approveQualificationRequest(
+    id: string,
+    partner: import('@/services/interfaces/b2b.interface').B2bPartnerInput,
+  ): Promise<B2bAccessCredentials & { partnerId: string }> {
+    return springHttp.post<B2bAccessCredentials & { partnerId: string }>(
+      `/b2b-qualification-requests/${id}/approve`,
+      partner,
+    );
+  }
+
+  async rejectQualificationRequest(id: string, reason: string): Promise<void> {
+    await springHttp.post(`/b2b-qualification-requests/${id}/reject`, { reason });
+  }
+
+  resendQualificationRequestEmail(id: string): Promise<{ sent: boolean; resendAvailableAt: string }> {
+    return springHttp.post<{ sent: boolean; resendAvailableAt: string }>(
+      `/b2b-qualification-requests/${id}/resend-email`,
+      {},
+    );
   }
 }
 

@@ -245,9 +245,11 @@ export interface B2bDashboardData {
   }>;
 }
 
+export type B2bNotificationAction = 'contact' | 'demo' | 'qualification';
+
 export interface B2bNotificationRecipient {
   id: string;
-  action: 'contact' | 'demo';
+  action: B2bNotificationAction;
   email: string;
   createdAt?: string;
 }
@@ -334,9 +336,15 @@ export interface IB2bService {
 
   // Admin/manager — destinataires emails internes B2B
   getNotificationRecipients(): Promise<B2bNotificationRecipient[]>;
-  addNotificationRecipient(action: 'contact' | 'demo', email: string): Promise<B2bNotificationRecipient>;
+  addNotificationRecipient(action: B2bNotificationAction, email: string): Promise<B2bNotificationRecipient>;
   updateNotificationRecipient(id: string, email: string): Promise<B2bNotificationRecipient>;
   deleteNotificationRecipient(id: string): Promise<void>;
+
+  // Admin/manager — onglet Prospects (demandes de qualification)
+  getQualificationRequests(): Promise<B2bQualificationRequest[]>;
+  approveQualificationRequest(id: string, partner: B2bPartnerInput): Promise<B2bAccessCredentials & { partnerId: string }>;
+  rejectQualificationRequest(id: string, reason: string): Promise<void>;
+  resendQualificationRequestEmail(id: string): Promise<{ sent: boolean; resendAvailableAt: string }>;
 }
 
 export interface B2bDemoConfig {
@@ -392,6 +400,84 @@ export interface B2bDemoAvailability {
   slots: B2bDemoAvailabilitySlot[];
 }
 
+export type B2bActivityType =
+  | 'insurance'
+  | 'condominium_manager'
+  | 'concierge_services'
+  | 'property_manager'
+  | 'other';
+
+export type B2bManagedSitesCount = '1' | '2_at_10' | '11_at_50' | '50_and_more';
+
+export type B2bQualificationStatus =
+  | 'code_sent'
+  | 'code_verified'
+  | 'email_verified'
+  | 'pending_review'
+  | 'approved'
+  | 'rejected'
+  | 'expired';
+
+export interface B2bQualificationSubmission {
+  siret: string;
+  companyName: string;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  email: string;
+  consent: boolean;
+  website?: string;
+}
+
+export interface B2bQualificationSubmitResult {
+  reference: string;
+  phone: string;
+  status: B2bQualificationStatus;
+  resendAvailableAt: string | null;
+}
+
+export interface B2bQualificationStatusData {
+  reference: string;
+  status: B2bQualificationStatus;
+  companyName: string | null;
+  companyCity: string | null;
+  siret: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  activityType: B2bActivityType | null;
+  managedSitesCount: B2bManagedSitesCount | null;
+  resendAvailableAt: string | null;
+  rejectionReason?: string | null;
+}
+
+export interface B2bQualificationRequest {
+  id: string;
+  reference: string;
+  firstName: string;
+  lastName: string;
+  fullName: string;
+  siret: string;
+  companyName: string | null;
+  companyCity: string | null;
+  companyPostalCode: string | null;
+  phone: string;
+  email: string;
+  activityType: B2bActivityType | null;
+  managedSitesCount: B2bManagedSitesCount | null;
+  status: B2bQualificationStatus;
+  verifiedAt: string | null;
+  codeVerifiedAt: string | null;
+  profileCompletedAt: string | null;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  rejectionReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+  resendAvailableAt: string | null;
+}
+
 export interface IB2bPublicService {
   submitContact(input: B2bContactSubmission): Promise<{ reference: string }>;
   submitDemo(input: B2bDemoSubmission): Promise<{
@@ -406,4 +492,29 @@ export interface IB2bPublicService {
   getDemoConfig(): Promise<B2bDemoConfig>;
   getDemoAvailability(): Promise<B2bDemoAvailability>;
   getDemoStatus(reference: string): Promise<B2bDemoStatus>;
+
+  submitQualification(input: B2bQualificationSubmission): Promise<B2bQualificationSubmitResult>;
+  resendQualificationCode(input: { reference: string }): Promise<{ sent: boolean; resendAvailableAt: string }>;
+  verifyQualificationCode(input: { reference: string; code: string }): Promise<{
+    verified: boolean;
+    emailSent: boolean;
+    resendAvailableAt: string;
+  }>;
+  resendQualificationEmail(input: { reference: string }): Promise<{ sent: boolean; resendAvailableAt: string }>;
+  verifyQualificationLink(input: { token: string }): Promise<{
+    verified: boolean;
+    reference: string;
+    profileToken: string;
+  }>;
+  getQualificationStatus(input: { reference: string; token?: string }): Promise<B2bQualificationStatusData>;
+  completeQualificationProfile(input: {
+    profileToken: string;
+    activityType: B2bActivityType;
+    managedSitesCount: B2bManagedSitesCount;
+  }): Promise<{ status: 'pending_review' }>;
+  updateQualificationProfile(input: {
+    profileToken: string;
+    activityType: B2bActivityType;
+    managedSitesCount: B2bManagedSitesCount;
+  }): Promise<{ status: 'pending_review' }>;
 }

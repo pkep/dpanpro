@@ -3,7 +3,7 @@ import { parseEmailList } from "./email-send.ts";
 
 export async function resolveB2bRecipients(
   supabase: SupabaseClient,
-  action: "contact" | "demo",
+  action: "contact" | "demo" | "qualification",
   envFallback: string,
 ): Promise<string[]> {
   const emails = new Set<string>();

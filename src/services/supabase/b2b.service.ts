@@ -5,6 +5,7 @@ import type {
   B2bInterventionInput, B2bAccessCredentials, B2bMonthlyGenerationResult,
   B2bSite, B2bSiteInput, B2bDashboardData, B2bInterventionDetail,
   B2bSecuritySettings, B2bInvoicePaymentIntent, B2bNotificationRecipient,
+  B2bNotificationAction, B2bQualificationRequest, B2bActivityType, B2bManagedSitesCount,
 } from '@/services/interfaces/b2b.interface';
 import { geocodingService } from '@/services/components/geocoding/geocoding.service';
 import { recordInterventionStatusChange } from '@/services/supabase/intervention-history-status.service';
@@ -646,13 +647,13 @@ class SupabaseB2bService implements IB2bService {
     if (error) throw error;
     return ((data || []) as Array<Record<string, unknown>>).map((r) => ({
       id: String(r.id),
-      action: (r.action as 'contact' | 'demo') ?? 'contact',
+      action: (r.action as B2bNotificationAction) ?? 'contact',
       email: String(r.email ?? ''),
       createdAt: (r.created_at as string) ?? undefined,
     }));
   }
 
-  async addNotificationRecipient(action: 'contact' | 'demo', email: string): Promise<B2bNotificationRecipient> {
+  async addNotificationRecipient(action: B2bNotificationAction, email: string): Promise<B2bNotificationRecipient> {
     const cleaned = email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned)) throw new Error('Adresse email invalide');
     const { data, error } = await db
@@ -666,7 +667,7 @@ class SupabaseB2bService implements IB2bService {
     }
     return {
       id: String((data as Record<string, unknown>).id),
-      action: (data as Record<string, unknown>).action as 'contact' | 'demo',
+      action: (data as Record<string, unknown>).action as B2bNotificationAction,
       email: String((data as Record<string, unknown>).email ?? ''),
       createdAt: (data as Record<string, unknown>).created_at as string | undefined,
     };
@@ -687,7 +688,7 @@ class SupabaseB2bService implements IB2bService {
     }
     return {
       id: String((data as Record<string, unknown>).id),
-      action: (data as Record<string, unknown>).action as 'contact' | 'demo',
+      action: (data as Record<string, unknown>).action as B2bNotificationAction,
       email: String((data as Record<string, unknown>).email ?? ''),
       createdAt: (data as Record<string, unknown>).created_at as string | undefined,
     };
@@ -721,6 +722,72 @@ class SupabaseB2bService implements IB2bService {
       body: { b2bPartnerId: partner.id },
     });
     return { email: data.email };
+  }
+  // ── Onglet Prospects (demandes de qualification) ────────────────────────────
+
+  async getQualificationRequests(): Promise<B2bQualificationRequest[]> {
+    const data = await edgeInvoke('b2b-qualification-admin', {
+      body: { action: 'list' },
+    });
+    const rows = Array.isArray((data as { requests?: unknown }).requests)
+      ? (data as { requests: Array<Record<string, unknown>> }).requests
+      : [];
+    return rows.map((r) => ({
+      id: String(r.id),
+      reference: String(r.reference ?? ''),
+      firstName: String(r.firstName ?? ''),
+      lastName: String(r.lastName ?? ''),
+      fullName: String(r.fullName ?? ''),
+      siret: String(r.siret ?? ''),
+      companyName: (r.companyName as string) ?? null,
+      companyCity: (r.companyCity as string) ?? null,
+      companyPostalCode: (r.companyPostalCode as string) ?? null,
+      phone: String(r.phone ?? ''),
+      email: String(r.email ?? ''),
+      activityType: (r.activityType as B2bActivityType) ?? null,
+      managedSitesCount: (r.managedSitesCount as B2bManagedSitesCount) ?? null,
+      status: r.status as B2bQualificationRequest['status'],
+      verifiedAt: (r.verifiedAt as string) ?? null,
+      codeVerifiedAt: (r.codeVerifiedAt as string) ?? null,
+      profileCompletedAt: (r.profileCompletedAt as string) ?? null,
+      reviewedBy: (r.reviewedBy as string) ?? null,
+      reviewedAt: (r.reviewedAt as string) ?? null,
+      rejectionReason: (r.rejectionReason as string) ?? null,
+      createdAt: String(r.createdAt ?? ''),
+      updatedAt: String(r.updatedAt ?? ''),
+      resendAvailableAt: (r.resendAvailableAt as string) ?? null,
+    }));
+  }
+
+  async approveQualificationRequest(
+    id: string,
+    partner: B2bPartnerInput,
+  ): Promise<B2bAccessCredentials & { partnerId: string }> {
+    const data = await edgeInvoke('b2b-qualification-admin', {
+      body: { action: 'approve', id, partner },
+    });
+    return {
+      partnerId: String((data as Record<string, unknown>).partnerId ?? ''),
+      userId: String((data as Record<string, unknown>).userId ?? ''),
+      email: String((data as Record<string, unknown>).email ?? ''),
+      tempPassword: String((data as Record<string, unknown>).tempPassword ?? ''),
+    };
+  }
+
+  async rejectQualificationRequest(id: string, reason: string): Promise<void> {
+    await edgeInvoke('b2b-qualification-admin', {
+      body: { action: 'reject', id, reason },
+    });
+  }
+
+  async resendQualificationRequestEmail(id: string): Promise<{ sent: boolean; resendAvailableAt: string }> {
+    const data = await edgeInvoke('b2b-qualification-admin', {
+      body: { action: 'resend-email', id },
+    });
+    return {
+      sent: Boolean((data as Record<string, unknown>).sent),
+      resendAvailableAt: String((data as Record<string, unknown>).resendAvailableAt ?? ''),
+    };
   }
 }
 
