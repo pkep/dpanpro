@@ -681,6 +681,7 @@ export type Database = {
           intervention_id: string | null
           invoice_id: string
           label: string | null
+          vat_rate: number | null
         }
         ComputedFields: never
         Insert: {
@@ -691,6 +692,7 @@ export type Database = {
           intervention_id?: string | null
           invoice_id: string
           label?: string | null
+          vat_rate?: number | null
         }
         Update: {
           amount?: number
@@ -700,6 +702,7 @@ export type Database = {
           intervention_id?: string | null
           invoice_id?: string
           label?: string | null
+          vat_rate?: number | null
         }
         Relationships: [
           {
@@ -1886,6 +1889,7 @@ export type Database = {
           tracking_code: string | null
           travel_time_seconds: number | null
           updated_at: string
+          vat_rate: number | null
         }
         ComputedFields: never
         Insert: {
@@ -1970,6 +1974,7 @@ export type Database = {
           tracking_code?: string | null
           travel_time_seconds?: number | null
           updated_at?: string
+          vat_rate?: number | null
         }
         Update: {
           accepted_at?: string | null
@@ -2053,6 +2058,7 @@ export type Database = {
           tracking_code?: string | null
           travel_time_seconds?: number | null
           updated_at?: string
+          vat_rate?: number | null
         }
         Relationships: [
           {
@@ -3135,6 +3141,7 @@ export type Database = {
           created_by: string | null
           currency: string
           description: string | null
+          extra_emails: NonNullable<Json>
           id: string
           latitude: number | null
           longitude: number | null
@@ -3177,6 +3184,7 @@ export type Database = {
           created_by?: string | null
           currency?: string
           description?: string | null
+          extra_emails?: NonNullable<Json>
           id?: string
           latitude?: number | null
           longitude?: number | null
@@ -3218,6 +3226,7 @@ export type Database = {
           created_by?: string | null
           currency?: string
           description?: string | null
+          extra_emails?: NonNullable<Json>
           id?: string
           latitude?: number | null
           longitude?: number | null
