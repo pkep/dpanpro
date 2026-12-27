@@ -272,3 +272,18 @@ interface B2bQualificationCodeSmsData {
 export function buildB2bQualificationCodeSms(data: B2bQualificationCodeSmsData): string {
   return `${PREFIX} Votre code de vérification est ${data.code}. Valable 10 minutes. Ne le communiquez à personne.`;
 }
+
+// ── Payment link (admin/manager action) ─────────────────────────────
+interface PaymentLinkSmsData {
+  trackingCode: string;
+  amountTtc?: number | null;
+  paymentUrl: string;
+}
+
+export function buildPaymentLinkSms(data: PaymentLinkSmsData): string {
+  const ref = data.trackingCode ? ` Ref: ${data.trackingCode}.` : "";
+  const amount = typeof data.amountTtc === "number"
+    ? ` Montant: ${data.amountTtc.toFixed(2)} €.`
+    : "";
+  return `${PREFIX} Votre lien de paiement sécurisé est prêt.${ref}${amount} Réglez ici: ${data.paymentUrl}`;
+}

@@ -4,32 +4,6 @@ export type { PaymentAuthorization, PaymentRow };
 /** Mode d'encaissement manuel saisi par un admin/manager. */
 export type ManualPaymentMethod = 'partner_link' | 'bank_transfer';
 
-/** Prestataire de paiement supporté. */
-export type PaymentProvider = 'stripe' | 'manual';
-
-/** Paramètres d'une demande d'autorisation de paiement. */
-export interface AuthorizationParams {
-  interventionId: string;
-  amount: number;
-  currency?: string;
-  clientEmail: string;
-  clientPhone?: string;
-}
-
-/** Résultat d'une demande d'autorisation. */
-export interface AuthorizationResult {
-  id: string;
-  checkoutUrl?: string;
-  status: 'pending' | 'authorized' | 'captured' | 'cancelled' | 'failed';
-}
-
-/** Résultat d'une capture (encaissement) de paiement. */
-export interface CaptureResult {
-  id: string;
-  amount: number;
-  status: 'captured' | 'failed';
-}
-
 // ── Database Row Shapes ──
 export interface DbPaymentAuthorization {
   id: string;
@@ -98,4 +72,17 @@ export interface IPaymentService {
   }): Promise<{ id: string }>;
   /** Supprime une ligne de paiement manuel créée pendant le dialog de finalisation. */
   deleteManualPayment(paymentId: string): Promise<void>;
+
+  /** Admin/manager : envoie au client le lien de paiement (/authorize-payment/:id). */
+  sendPaymentLink(params: {
+    interventionId: string;
+    channels?: { email?: boolean; sms?: boolean };
+  }): Promise<{
+    success: boolean;
+    link: string;
+    amountTtc: number;
+    emailSent: boolean;
+    smsSent: boolean;
+    errors?: string[];
+  }>;
 }

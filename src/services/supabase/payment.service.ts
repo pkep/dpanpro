@@ -352,6 +352,45 @@ class SupabasePaymentService implements IPaymentService {
     if (error) throw error;
     return { amount: data?.amount || 0 };
   }
+  async sendPaymentLink(params: {
+    interventionId: string;
+    channels?: { email?: boolean; sms?: boolean };
+  }): Promise<{
+    success: boolean;
+    link: string;
+    amountTtc: number;
+    emailSent: boolean;
+    smsSent: boolean;
+    errors?: string[];
+  }> {
+    const { data, error } = await supabase.functions.invoke('send-intervention-payment-link', {
+      body: {
+        interventionId: params.interventionId,
+        channels: params.channels,
+      },
+    });
+    if (error) {
+      const response = (error as { context?: Response }).context;
+      let message: string | undefined;
+      if (response) {
+        try {
+          const body = await response.json() as { error?: string };
+          message = body?.error;
+        } catch { /* ignore */ }
+      }
+      throw new Error(message || 'Envoi du lien de paiement impossible');
+    }
+    if (data?.error) throw new Error(String(data.error));
+    return {
+      success: Boolean(data?.success),
+      link: String(data?.link ?? ''),
+      amountTtc: Number(data?.amountTtc ?? 0),
+      emailSent: Boolean(data?.emailSent),
+      smsSent: Boolean(data?.smsSent),
+      errors: Array.isArray(data?.errors) ? data.errors.map(String) : [],
+    };
+  }
+
 }
 
 export const paymentService = new SupabasePaymentService();

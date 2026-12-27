@@ -4,7 +4,8 @@ export type HistoryAction =
   | 'status_changed'
   | 'assigned'
   | 'updated'
-  | 'comment';
+  | 'comment'
+  | 'payment_link_sent';
 
 export interface InterventionHistory {
   id: string;
@@ -34,4 +35,5 @@ export const ACTION_LABELS: Record<HistoryAction, string> = {
   assigned: 'Assignation',
   updated: 'Mise à jour',
   comment: 'Commentaire',
+  payment_link_sent: 'Lien de paiement envoyé',
 };

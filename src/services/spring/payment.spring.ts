@@ -189,4 +189,21 @@ export class SpringPaymentService implements IPaymentService {
     });
     return response;
   }
+
+  sendPaymentLink(params: {
+    interventionId: string;
+    channels?: { email?: boolean; sms?: boolean };
+  }): Promise<{
+    success: boolean;
+    link: string;
+    amountTtc: number;
+    emailSent: boolean;
+    smsSent: boolean;
+    errors?: string[];
+  }> {
+    return springHttp.post('/payments/send-link', {
+      interventionId: params.interventionId,
+      channels: params.channels,
+    });
+  }
 }
