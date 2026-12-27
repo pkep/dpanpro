@@ -38,9 +38,20 @@ serve(async (req) => {
       );
     }
 
-    if (!newPassword || typeof newPassword !== 'string' || newPassword.length < 6) {
+    if (
+      !newPassword ||
+      typeof newPassword !== 'string' ||
+      newPassword.length < 8 ||
+      newPassword.length > 100 ||
+      !/[a-z]/.test(newPassword) ||
+      !/[A-Z]/.test(newPassword) ||
+      !/\d/.test(newPassword) ||
+      !/[^A-Za-z0-9]/.test(newPassword)
+    ) {
       return new Response(
-        JSON.stringify({ error: 'Password must be at least 6 characters' }),
+        JSON.stringify({
+          error: 'Le mot de passe doit contenir entre 8 et 100 caractères, avec au moins une majuscule, une minuscule, un chiffre et un caractère spécial',
+        }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
@@ -82,7 +93,7 @@ serve(async (req) => {
     // Update user password
     const { error: updateError } = await supabase
       .from('users')
-      .update({ password_hash: passwordHash, updated_at: new Date().toISOString() })
+      .update({ password_hash: passwordHash, must_change_password: false, updated_at: new Date().toISOString() })
       .eq('id', tokenData.user_id);
 
     if (updateError) {

@@ -60,7 +60,7 @@ serve(async (req) => {
     // Find user by email
     const { data: user, error: userError } = await supabase
       .from("users")
-      .select("id, email, first_name")
+      .select("id, email, first_name, role")
       .eq("email", email.toLowerCase())
       .maybeSingle();
 
@@ -71,6 +71,22 @@ serve(async (req) => {
         JSON.stringify({ success: true, message: "If this email exists, a reset link has been sent." }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
+    }
+
+    // B2B : respecter le réglage « Autoriser la réinitialisation par e-mail »
+    if (user.role === "b2b") {
+      const { data: partner } = await supabase
+        .from("b2b_partners")
+        .select("reset_email_enabled")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (partner && partner.reset_email_enabled === false) {
+        console.log("Password reset email disabled for B2B user:", user.id);
+        return new Response(
+          JSON.stringify({ success: true, message: "If this email exists, a reset link has been sent." }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
     }
 
     // Invalidate any existing tokens for this user
@@ -96,8 +112,9 @@ serve(async (req) => {
       throw new Error("Failed to create reset token");
     }
 
-    // Build reset URL
-    const fullResetUrl = `${siteUrl}/reset-password?token=${encodeURIComponent(token)}`;
+    // Build reset URL (B2B users land on the B2B reset page)
+    const resetPath = user.role === "b2b" ? "/b2b/auth/reset-password" : "/reset-password";
+    const fullResetUrl = `${siteUrl}${resetPath}?token=${encodeURIComponent(token)}`;
 
     // Send email via Resend
     if (resendApiKey) {
