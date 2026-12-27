@@ -828,6 +828,138 @@ export type Database = {
           },
         ]
       }
+      b2b_qualification_requests: {
+        Row: {
+          activity_type: string | null
+          code_attempts: number
+          code_expires_at: string | null
+          code_hash: string | null
+          code_resend_available_at: string | null
+          code_resend_count: number
+          code_verified_at: string | null
+          company_city: string | null
+          company_name: string | null
+          company_postal_code: string | null
+          consent: boolean
+          created_at: string
+          email: string
+          email_error: string | null
+          email_resend_available_at: string | null
+          email_resend_count: number
+          email_sent_at: string | null
+          email_status: string | null
+          first_name: string
+          full_name: string
+          id: string
+          ip_address: string | null
+          last_name: string
+          managed_sites_count: string | null
+          phone: string
+          profile_completed_at: string | null
+          profile_token_expires_at: string | null
+          profile_token_hash: string | null
+          reference: string
+          rejection_reason: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          siret: string
+          status: string
+          updated_at: string
+          verified_at: string | null
+          verify_token_expires_at: string | null
+          verify_token_hash: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          activity_type?: string | null
+          code_attempts?: number
+          code_expires_at?: string | null
+          code_hash?: string | null
+          code_resend_available_at?: string | null
+          code_resend_count?: number
+          code_verified_at?: string | null
+          company_city?: string | null
+          company_name?: string | null
+          company_postal_code?: string | null
+          consent?: boolean
+          created_at?: string
+          email: string
+          email_error?: string | null
+          email_resend_available_at?: string | null
+          email_resend_count?: number
+          email_sent_at?: string | null
+          email_status?: string | null
+          first_name: string
+          full_name: string
+          id?: string
+          ip_address?: string | null
+          last_name: string
+          managed_sites_count?: string | null
+          phone: string
+          profile_completed_at?: string | null
+          profile_token_expires_at?: string | null
+          profile_token_hash?: string | null
+          reference: string
+          rejection_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          siret: string
+          status?: string
+          updated_at?: string
+          verified_at?: string | null
+          verify_token_expires_at?: string | null
+          verify_token_hash?: string | null
+        }
+        Update: {
+          activity_type?: string | null
+          code_attempts?: number
+          code_expires_at?: string | null
+          code_hash?: string | null
+          code_resend_available_at?: string | null
+          code_resend_count?: number
+          code_verified_at?: string | null
+          company_city?: string | null
+          company_name?: string | null
+          company_postal_code?: string | null
+          consent?: boolean
+          created_at?: string
+          email?: string
+          email_error?: string | null
+          email_resend_available_at?: string | null
+          email_resend_count?: number
+          email_sent_at?: string | null
+          email_status?: string | null
+          first_name?: string
+          full_name?: string
+          id?: string
+          ip_address?: string | null
+          last_name?: string
+          managed_sites_count?: string | null
+          phone?: string
+          profile_completed_at?: string | null
+          profile_token_expires_at?: string | null
+          profile_token_hash?: string | null
+          reference?: string
+          rejection_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          siret?: string
+          status?: string
+          updated_at?: string
+          verified_at?: string | null
+          verify_token_expires_at?: string | null
+          verify_token_hash?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "b2b_qualification_requests_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       b2b_sites: {
         Row: {
           address: string
