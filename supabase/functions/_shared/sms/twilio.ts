@@ -7,12 +7,15 @@
  * Format a French phone number to international format (+33...)
  */
 export function formatPhoneNumber(phone: string): string {
-  let cleaned = phone.replace(/[\s\-\.]/g, "");
-  if (cleaned.startsWith("0")) {
+  let cleaned = phone.replace(/[\s\-\.()/]/g, "");
+  if (cleaned.startsWith("00")) {
+    cleaned = "+" + cleaned.substring(2);
+  } else if (cleaned.startsWith("0")) {
     cleaned = "+33" + cleaned.substring(1);
-  }
-  if (!cleaned.startsWith("+")) {
-    cleaned = "+33" + cleaned;
+  } else if (!cleaned.startsWith("+")) {
+    cleaned = cleaned.startsWith("33") && cleaned.length === 11
+      ? "+" + cleaned
+      : "+33" + cleaned;
   }
   return cleaned;
 }
@@ -30,9 +33,10 @@ export async function sendMMS(to: string, message: string, mediaUrl: string, log
   const accountSid = Deno.env.get("TWILIO_ACCOUNT_SID");
   const authToken = Deno.env.get("TWILIO_AUTH_TOKEN");
   const messagingSid = Deno.env.get("TWILIO_MESSAGING_SID");
+  const fromNumber = Deno.env.get("TWILIO_PHONE_NUMBER") || Deno.env.get("TWILIO_FROM_NUMBER");
 
-  if (!accountSid || !authToken || !messagingSid) {
-    console.log(`${logPrefix} Twilio credentials not configured, skipping MMS`);
+  if (!accountSid || !authToken || (!messagingSid && !fromNumber)) {
+    console.log(`${logPrefix} Twilio credentials not configured (TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN / TWILIO_MESSAGING_SID ou TWILIO_PHONE_NUMBER)`);
     return false;
   }
 
@@ -41,18 +45,20 @@ export async function sendMMS(to: string, message: string, mediaUrl: string, log
 
   try {
     const credentials = btoa(`${accountSid}:${authToken}`);
+    const params = new URLSearchParams({
+      To: formattedTo,
+      Body: message,
+      MediaUrl: mediaUrl,
+    });
+    if (messagingSid) params.set("MessagingServiceSid", messagingSid);
+    else params.set("From", fromNumber!);
     const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`, {
       method: "POST",
       headers: {
         Authorization: `Basic ${credentials}`,
         "Content-Type": "application/x-www-form-urlencoded",
       },
-      body: new URLSearchParams({
-        To: formattedTo,
-        MessagingServiceSid: messagingSid,
-        Body: message,
-        MediaUrl: mediaUrl,
-      }),
+      body: params,
     });
 
     const result = await response.json();
@@ -82,9 +88,10 @@ export async function sendSMS(to: string, message: string, logPrefix = "[SMS]"):
   const accountSid = Deno.env.get("TWILIO_ACCOUNT_SID");
   const authToken = Deno.env.get("TWILIO_AUTH_TOKEN");
   const messagingSid = Deno.env.get("TWILIO_MESSAGING_SID");
+  const fromNumber = Deno.env.get("TWILIO_PHONE_NUMBER") || Deno.env.get("TWILIO_FROM_NUMBER");
 
-  if (!accountSid || !authToken || !messagingSid) {
-    console.log(`${logPrefix} Twilio credentials not configured, skipping SMS`);
+  if (!accountSid || !authToken || (!messagingSid && !fromNumber)) {
+    console.log(`${logPrefix} Twilio credentials not configured (TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN / TWILIO_MESSAGING_SID ou TWILIO_PHONE_NUMBER)`);
     return false;
   }
 
@@ -93,17 +100,19 @@ export async function sendSMS(to: string, message: string, logPrefix = "[SMS]"):
 
   try {
     const credentials = btoa(`${accountSid}:${authToken}`);
+    const params = new URLSearchParams({
+      To: formattedTo,
+      Body: message,
+    });
+    if (messagingSid) params.set("MessagingServiceSid", messagingSid);
+    else params.set("From", fromNumber!);
     const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`, {
       method: "POST",
       headers: {
         Authorization: `Basic ${credentials}`,
         "Content-Type": "application/x-www-form-urlencoded",
       },
-      body: new URLSearchParams({
-        To: formattedTo,
-        MessagingServiceSid: messagingSid,
-        Body: message,
-      }),
+      body: params,
     });
 
     const result = await response.json();

@@ -21,6 +21,7 @@ import {
   OPEN_STATUSES,
   RESEND_COOLDOWN_SECONDS,
   type QualificationRow,
+  errorMessage,
 } from "../_shared/b2b-qualification.ts";
 
 const corsHeaders = {
@@ -197,6 +198,6 @@ serve(async (req) => {
     });
   } catch (error) {
     console.error("[submit-b2b-qualification] error:", error);
-    return json({ error: error instanceof Error ? error.message : "Erreur interne" }, 500);
+    return json({ error: errorMessage(error) }, 500);
   }
 });

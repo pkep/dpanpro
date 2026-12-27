@@ -241,3 +241,19 @@ export function mapAdminRow(row: QualificationRow) {
     rejectionReason: row.rejection_reason,
   };
 }
+
+/** Normalise les erreurs Supabase (objets plats PostgrestError) pour les logs et réponses API. */
+export function errorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (error && typeof error === "object") {
+    const err = error as { message?: string; code?: string; details?: string; hint?: string };
+    const parts = [err.message, err.details, err.code ? `[${err.code}]` : ""].filter(Boolean);
+    if (parts.length > 0) return parts.join(" ");
+    try {
+      return JSON.stringify(error);
+    } catch {
+      return "Erreur interne";
+    }
+  }
+  return typeof error === "string" && error ? error : "Erreur interne";
+}
