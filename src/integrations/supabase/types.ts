@@ -760,6 +760,7 @@ export type Database = {
           created_by: string | null
           id: string
           is_active: boolean
+          is_test_account: boolean
           last_access_resend_at: string | null
           postal_code: string | null
           reset_email_enabled: boolean
@@ -782,6 +783,7 @@ export type Database = {
           created_by?: string | null
           id?: string
           is_active?: boolean
+          is_test_account?: boolean
           last_access_resend_at?: string | null
           postal_code?: string | null
           reset_email_enabled?: boolean
@@ -803,6 +805,7 @@ export type Database = {
           created_by?: string | null
           id?: string
           is_active?: boolean
+          is_test_account?: boolean
           last_access_resend_at?: string | null
           postal_code?: string | null
           reset_email_enabled?: boolean
@@ -1023,6 +1026,106 @@ export type Database = {
           },
           {
             foreignKeyName: "b2b_sites_partner_id_fkey"
+            columns: ["partner_id"]
+            isOneToOne: false
+            referencedRelation: "b2b_partners"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      b2b_test_interventions: {
+        Row: {
+          address: string
+          b2b_order_reference: string | null
+          b2b_site_id: string | null
+          b2b_site_name: string | null
+          category: string
+          city: string
+          client_email: string | null
+          client_first_name: string
+          client_last_name: string
+          client_phone: string
+          created_at: string
+          created_by: string | null
+          description: string | null
+          id: string
+          partner_id: string
+          payload: NonNullable<Json>
+          photos: NonNullable<Json>
+          postal_code: string
+          priority: string | null
+          prix_max: number | null
+          prix_min: number | null
+          questionnaire_answers: NonNullable<Json>
+          reference: string
+          scheduled_at: string | null
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          address: string
+          b2b_order_reference?: string | null
+          b2b_site_id?: string | null
+          b2b_site_name?: string | null
+          category: string
+          city: string
+          client_email?: string | null
+          client_first_name: string
+          client_last_name: string
+          client_phone: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          partner_id: string
+          payload?: NonNullable<Json>
+          photos?: NonNullable<Json>
+          postal_code: string
+          priority?: string | null
+          prix_max?: number | null
+          prix_min?: number | null
+          questionnaire_answers?: NonNullable<Json>
+          reference: string
+          scheduled_at?: string | null
+          title: string
+        }
+        Update: {
+          address?: string
+          b2b_order_reference?: string | null
+          b2b_site_id?: string | null
+          b2b_site_name?: string | null
+          category?: string
+          city?: string
+          client_email?: string | null
+          client_first_name?: string
+          client_last_name?: string
+          client_phone?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          partner_id?: string
+          payload?: NonNullable<Json>
+          photos?: NonNullable<Json>
+          postal_code?: string
+          priority?: string | null
+          prix_max?: number | null
+          prix_min?: number | null
+          questionnaire_answers?: NonNullable<Json>
+          reference?: string
+          scheduled_at?: string | null
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "b2b_test_interventions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "b2b_test_interventions_partner_id_fkey"
             columns: ["partner_id"]
             isOneToOne: false
             referencedRelation: "b2b_partners"
