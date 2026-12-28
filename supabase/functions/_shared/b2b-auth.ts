@@ -12,6 +12,7 @@ export interface B2bAuthContext {
     is_active: boolean;
     reset_email_enabled: boolean;
     user_id: string | null;
+    is_test_account: boolean;
   };
 }
 
@@ -50,7 +51,7 @@ export async function requireB2bPartner(
 
   const { data: partner, error: partnerError } = await supabase
     .from("b2b_partners")
-    .select("id, company_name, contact_email, contact_firstname, contact_lastname, is_active, reset_email_enabled, user_id")
+    .select("id, company_name, contact_email, contact_firstname, contact_lastname, is_active, reset_email_enabled, user_id, is_test_account")
     .eq("user_id", user.id)
     .maybeSingle();
 

@@ -29,6 +29,8 @@ export interface B2bPartner {
   isActive: boolean;
   /** Entreprise de construction (BTP) : facturation en autoliquidation de TVA. */
   constructionCompany: boolean;
+  /** Compte pro de démonstration : les demandes créées sont des interventions de test. */
+  isTestAccount?: boolean;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -47,6 +49,7 @@ export interface B2bPartnerInput {
   isActive?: boolean;
   /** Entreprise de construction (BTP) : facturation en autoliquidation de TVA. */
   constructionCompany?: boolean;
+  isTestAccount?: boolean;
 }
 
 export type B2bInvoiceStatus = 'draft' | 'sent' | 'paid' | 'cancelled';
@@ -284,6 +287,35 @@ export interface B2bMonthlyGenerationResult {
   }>;
 }
 
+export interface B2bTestIntervention {
+  id: string;
+  reference: string;
+  partnerId: string;
+  partnerName?: string | null;
+  createdBy?: string | null;
+  category: string;
+  title: string;
+  description: string | null;
+  address: string;
+  postalCode: string;
+  city: string;
+  clientFirstName: string;
+  clientLastName: string;
+  clientPhone: string;
+  clientEmail: string | null;
+  b2bOrderReference: string | null;
+  b2bSiteId: string | null;
+  b2bSiteName: string | null;
+  priority: string | null;
+  scheduledAt: string | null;
+  photos: string[];
+  questionnaireAnswers: string[];
+  prixMin: number | null;
+  prixMax: number | null;
+  payload: Record<string, unknown>;
+  createdAt: string;
+}
+
 export interface IB2bService {
   // Partenaires
   getPartners(search?: string): Promise<B2bPartner[]>;
@@ -339,6 +371,20 @@ export interface IB2bService {
   addNotificationRecipient(action: B2bNotificationAction, email: string): Promise<B2bNotificationRecipient>;
   updateNotificationRecipient(id: string, email: string): Promise<B2bNotificationRecipient>;
   deleteNotificationRecipient(id: string): Promise<void>;
+
+  // Compte pro de test / interventions de test (démonstration)
+  createMyTestIntervention(
+    userId: string,
+    input: B2bInterventionInput,
+  ): Promise<{ id: string; reference: string; createdAt: string }>;
+  getMyTestInterventions(userId: string): Promise<B2bTestIntervention[]>;
+  getMyTestIntervention(userId: string, id: string): Promise<B2bTestIntervention>;
+  getTestInterventions(filters?: {
+    search?: string;
+    partnerId?: string;
+    category?: string;
+  }): Promise<B2bTestIntervention[]>;
+  deleteTestIntervention(id: string): Promise<void>;
 
   // Admin/manager — onglet Prospects (demandes de qualification)
   getQualificationRequests(): Promise<B2bQualificationRequest[]>;

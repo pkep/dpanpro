@@ -4,7 +4,7 @@ import type {
   B2bPortalIntervention, B2bPortalFilters, B2bInterventionInput, B2bAccessCredentials,
   B2bMonthlyGenerationResult, B2bSite, B2bSiteInput, B2bDashboardData,
   B2bInterventionDetail, B2bSecuritySettings, B2bInvoicePaymentIntent,
-  B2bNotificationRecipient, B2bNotificationAction, B2bQualificationRequest,
+  B2bNotificationRecipient, B2bNotificationAction, B2bQualificationRequest, B2bTestIntervention,
 } from '@/services/interfaces/b2b.interface';
 
 export class SpringB2bService implements IB2bService {
@@ -181,6 +181,40 @@ export class SpringB2bService implements IB2bService {
 
   async deleteNotificationRecipient(id: string): Promise<void> {
     await springHttp.delete(`/b2b-notification-recipients/${id}`);
+  }
+
+  createMyTestIntervention(
+    _userId: string,
+    input: B2bInterventionInput,
+  ): Promise<{ id: string; reference: string; createdAt: string }> {
+    return springHttp.post('/b2b/me/test-interventions', input);
+  }
+
+  getMyTestInterventions(_userId: string): Promise<B2bTestIntervention[]> {
+    return springHttp.get<B2bTestIntervention[]>('/b2b/me/test-interventions');
+  }
+
+  getMyTestIntervention(_userId: string, id: string): Promise<B2bTestIntervention> {
+    return springHttp.get<B2bTestIntervention>(`/b2b/me/test-interventions/${id}`);
+  }
+
+  getTestInterventions(filters?: {
+    search?: string;
+    partnerId?: string;
+    category?: string;
+  }): Promise<B2bTestIntervention[]> {
+    const params: Record<string, string> = {};
+    if (filters?.search) params.search = filters.search;
+    if (filters?.partnerId) params.partnerId = filters.partnerId;
+    if (filters?.category) params.category = filters.category;
+    return springHttp.get<B2bTestIntervention[]>(
+      '/b2b/test-interventions',
+      Object.keys(params).length ? params : undefined,
+    );
+  }
+
+  async deleteTestIntervention(id: string): Promise<void> {
+    await springHttp.delete(`/b2b/test-interventions/${id}`);
   }
 
   getQualificationRequests(): Promise<B2bQualificationRequest[]> {

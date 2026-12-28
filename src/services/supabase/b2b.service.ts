@@ -6,6 +6,7 @@ import type {
   B2bSite, B2bSiteInput, B2bDashboardData, B2bInterventionDetail,
   B2bSecuritySettings, B2bInvoicePaymentIntent, B2bNotificationRecipient,
   B2bNotificationAction, B2bQualificationRequest, B2bActivityType, B2bManagedSitesCount,
+  B2bTestIntervention,
 } from '@/services/interfaces/b2b.interface';
 import { geocodingService } from '@/services/components/geocoding/geocoding.service';
 import { recordInterventionStatusChange } from '@/services/supabase/intervention-history-status.service';
@@ -41,6 +42,7 @@ const mapPartner = (r: Record<string, unknown>): B2bPartner => ({
   userMustChangePassword: typeof r.user_must_change_password === 'boolean' ? r.user_must_change_password : null,
   isActive: r.is_active !== false,
   constructionCompany: r.construction_company === true,
+  isTestAccount: r.is_test_account === true,
   createdAt: (r.created_at as string) ?? undefined,
   updatedAt: (r.updated_at as string) ?? undefined,
 });
@@ -108,6 +110,40 @@ const mapSite = (r: Record<string, unknown>, count?: number): B2bSite => ({
   updatedAt: (r.updated_at as string) ?? undefined,
 });
 
+const mapTestIntervention = (r: Record<string, unknown>): B2bTestIntervention => {
+  const partner = r.b2b_partners as { company_name?: string } | null;
+  return {
+    id: String(r.id),
+    reference: String(r.reference ?? ''),
+    partnerId: String(r.partner_id),
+    partnerName: partner?.company_name ?? null,
+    createdBy: (r.created_by as string) ?? null,
+    category: String(r.category ?? ''),
+    title: String(r.title ?? ''),
+    description: (r.description as string) ?? null,
+    address: String(r.address ?? ''),
+    postalCode: String(r.postal_code ?? ''),
+    city: String(r.city ?? ''),
+    clientFirstName: String(r.client_first_name ?? ''),
+    clientLastName: String(r.client_last_name ?? ''),
+    clientPhone: String(r.client_phone ?? ''),
+    clientEmail: (r.client_email as string) ?? null,
+    b2bOrderReference: (r.b2b_order_reference as string) ?? null,
+    b2bSiteId: (r.b2b_site_id as string) ?? null,
+    b2bSiteName: (r.b2b_site_name as string) ?? null,
+    priority: (r.priority as string) ?? null,
+    scheduledAt: (r.scheduled_at as string) ?? null,
+    photos: Array.isArray(r.photos) ? (r.photos as unknown[]).map(String) : [],
+    questionnaireAnswers: Array.isArray(r.questionnaire_answers)
+      ? (r.questionnaire_answers as unknown[]).map(String)
+      : [],
+    prixMin: r.prix_min != null ? Number(r.prix_min) : null,
+    prixMax: r.prix_max != null ? Number(r.prix_max) : null,
+    payload: (r.payload as Record<string, unknown>) ?? {},
+    createdAt: String(r.created_at ?? ''),
+  };
+};
+
 async function enrichInvoiceLines(lines: B2bInvoiceLine[]): Promise<B2bInvoiceLine[]> {
   const ids = [...new Set(lines.map((l) => l.interventionId).filter((v): v is string => Boolean(v)))];
   if (ids.length === 0) return lines;
@@ -157,6 +193,7 @@ class SupabaseB2bService implements IB2bService {
     if (input.contactEmail !== undefined) row.contact_email = input.contactEmail || null;
     if (input.isActive !== undefined) row.is_active = input.isActive;
     if (input.constructionCompany !== undefined) row.construction_company = input.constructionCompany;
+    if (input.isTestAccount !== undefined) row.is_test_account = input.isTestAccount;
     return row;
   }
 
@@ -723,6 +760,65 @@ class SupabaseB2bService implements IB2bService {
     });
     return { email: data.email };
   }
+  // ── Compte de test / interventions de test ──────────────────────────────────
+
+  async createMyTestIntervention(
+    _userId: string,
+    input: B2bInterventionInput,
+  ): Promise<{ id: string; reference: string; createdAt: string }> {
+    const data = await edgeInvoke('submit-b2b-test-intervention', { body: { ...input } });
+    return {
+      id: String((data as Record<string, unknown>).id ?? ''),
+      reference: String((data as Record<string, unknown>).reference ?? ''),
+      createdAt: String((data as Record<string, unknown>).createdAt ?? ''),
+    };
+  }
+
+  async getMyTestInterventions(_userId: string): Promise<B2bTestIntervention[]> {
+    const { data, error } = await db
+      .from('b2b_test_interventions')
+      .select('*, b2b_partners(company_name)')
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    return ((data || []) as Array<Record<string, unknown>>).map(mapTestIntervention);
+  }
+
+  async getMyTestIntervention(_userId: string, id: string): Promise<B2bTestIntervention> {
+    const { data, error } = await db
+      .from('b2b_test_interventions')
+      .select('*, b2b_partners(company_name)')
+      .eq('id', id)
+      .single();
+    if (error) throw error;
+    return mapTestIntervention(data as Record<string, unknown>);
+  }
+
+  async getTestInterventions(filters?: {
+    search?: string;
+    partnerId?: string;
+    category?: string;
+  }): Promise<B2bTestIntervention[]> {
+    let query = db
+      .from('b2b_test_interventions')
+      .select('*, b2b_partners(company_name)')
+      .order('created_at', { ascending: false });
+    if (filters?.partnerId) query = query.eq('partner_id', filters.partnerId);
+    if (filters?.category) query = query.eq('category', filters.category);
+    const { data, error } = await query;
+    if (error) throw error;
+    const rows = ((data || []) as Array<Record<string, unknown>>).map(mapTestIntervention);
+    const q = (filters?.search || '').trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter((r) => [
+      r.reference, r.partnerName, r.title, r.address, r.city,
+      r.clientFirstName, r.clientLastName, r.b2bOrderReference,
+    ].some((v) => (v ?? '').toLowerCase().includes(q)));
+  }
+
+  async deleteTestIntervention(id: string): Promise<void> {
+    await edgeInvoke('delete-b2b-test-intervention', { body: { id } });
+  }
+
   // ── Onglet Prospects (demandes de qualification) ────────────────────────────
 
   async getQualificationRequests(): Promise<B2bQualificationRequest[]> {
