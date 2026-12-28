@@ -3,7 +3,7 @@ export type { IAuthService } from './auth.interface';
 export type { IInterventionsService } from './interventions.interface';
 export type { IUsersService } from './users.interface';
 export type { IDispatchService, DispatchResult, DispatchAttempt } from './dispatch.interface';
-export type { IPaymentService, PaymentAuthorization, PaymentProvider, AuthorizationParams, AuthorizationResult, CaptureResult } from './payment.interface';
+export type { IPaymentService, PaymentAuthorization } from './payment.interface';
 export type { IQuotesService, QuoteLine, QuoteInput, QuoteSummary } from './quotes.interface';
 export type { IRatingsService, Rating } from './ratings.interface';
 export type { IMessagesService, InterventionMessage } from './messages.interface';
