@@ -82,17 +82,23 @@ class SupabasePartnersService implements IPartnersService{
       ) {
         throw new Error('Cette adresse email est déjà utilisée');
       }
-      throw error;
+      throw new Error(message || "Erreur lors de l'envoi de la candidature");
     }
 
     const newUserId: string | undefined = application?.user_id;
     if (!newUserId) return;
 
-    // Send an email to new technician
-    await services.notifications.notifyWelcomeJobTechnician(newUserId);
-
-    // Send an email notification to admins about the new application
-    await services.notifications.notifyManagerAfterJobTechnician(newUserId);
+    // Notifications non bloquantes : la candidature est déjà enregistrée.
+    try {
+      await services.notifications.notifyWelcomeJobTechnician(newUserId);
+    } catch (notifyError) {
+      console.error('Welcome technician notification failed:', notifyError);
+    }
+    try {
+      await services.notifications.notifyManagerAfterJobTechnician(newUserId);
+    } catch (notifyError) {
+      console.error('Manager application notification failed:', notifyError);
+    }
   }
 
   async getPartnerProfile(userId: string): Promise<{
@@ -120,7 +126,6 @@ class SupabasePartnersService implements IPartnersService{
       skills: string[];
       yearsExperience: number;
       presentation: string;
-      motivation: string;
       bankAccountHolder: string;
       bankName: string;
       iban: string;
@@ -170,7 +175,6 @@ class SupabasePartnersService implements IPartnersService{
         skills: appData.skills,
         yearsExperience: appData.years_experience,
         presentation: appData.presentation,
-        motivation: (appData as { motivation?: string | null }).motivation ?? appData.presentation ?? '',
         bankAccountHolder: appData.bank_account_holder,
         bankName: appData.bank_name,
         iban: appData.iban,

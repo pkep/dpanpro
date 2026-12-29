@@ -75,6 +75,7 @@ export class SpringPartnersService implements IPartnersService {
       vatNumber: data.vatNumber ?? null,
       legalStatus: data.legalStatus,
       vehicleTypes: data.vehicleTypes,
+      availability: data.availability,
       address: data.address,
       postalCode: data.postalCode,
       city: data.city,
@@ -131,7 +132,6 @@ export class SpringPartnersService implements IPartnersService {
       skills: string[];
       yearsExperience: number;
       presentation: string;
-      motivation: string;
       bankAccountHolder: string;
       bankName: string;
       iban: string;
@@ -171,7 +171,6 @@ export class SpringPartnersService implements IPartnersService {
           skills: tech.specializations || [],
           yearsExperience: tech.yearsExperience || 0,
           presentation: tech.presentation || '',
-          motivation: tech.motivation || tech.presentation || '',
           bankAccountHolder: tech.bankAccountHolder || '',
           bankName: tech.bankName || '',
           iban: tech.iban || '',
