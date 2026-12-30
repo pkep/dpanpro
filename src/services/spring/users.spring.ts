@@ -1,4 +1,4 @@
-import type { IUsersService, StaffUser, StaffUserFilters } from '@/services/interfaces/users.interface';
+import type { IUsersService, QualificationProfileCompleteness, StaffUser, StaffUserFilters } from '@/services/interfaces/users.interface';
 import type { User, UserRole } from '@/types/auth.types';
 import type { IncompleteTechnicianProfile } from '@/lib/technicianProfileCompleteness';
 import { normalizeZones } from '@/lib/zones';
@@ -92,6 +92,11 @@ export class SpringUsersService implements IUsersService {
   // GET /users/technicians/incomplete-profiles
   async getIncompleteTechnicianProfiles(): Promise<IncompleteTechnicianProfile[]> {
     return springHttp.get<IncompleteTechnicianProfile[]>('/users/technicians/incomplete-profiles');
+  }
+
+  // GET /technicians/me/profile-completeness
+  async getMyProfileCompleteness(): Promise<QualificationProfileCompleteness> {
+    return springHttp.get<QualificationProfileCompleteness>('/technicians/me/profile-completeness');
   }
 
   // GET /technicians/{technicianId}/position

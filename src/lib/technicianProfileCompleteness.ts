@@ -1,5 +1,6 @@
 /**
- * "Profil technicien complet" — miroir de gateway `TechnicianProfileCompleteness.java`.
+ * "Profil technicien complet" — helpers d'affichage / lecture des clés de complétude.
+ * Le calcul des champs manquants est centralisé côté serveur (RPC Supabase + gateway Spring).
  *
  * Champs obligatoires (*) : prénom, nom, photo, mot de passe valide, IBAN, BIC,
  * date d’expiration de l’assurance.
@@ -79,44 +80,10 @@ export interface IncompleteTechnicianProfile {
   missingFields: string[];
 }
 
-export interface TechnicianProfileInputs {
-  firstName?: string | null;
-  lastName?: string | null;
-  avatarUrl?: string | null;
-  /** Hash stocké en base ; vide ou PENDING_PASSWORD_RESET = mot de passe non défini. */
-  passwordHash?: string | null;
-  bankAccountHolder?: string | null;
-  bankName?: string | null;
-  iban?: string | null;
-  bic?: string | null;
-  insuranceExpiryDate?: string | null;
-  /** false quand aucune candidature (partner_applications) n'existe → toutes les infos bancaires manquent. */
-  hasApplication?: boolean;
-}
-
 const blank = (v: string | null | undefined) => !v || v.trim() === '';
 
 export function hasValidPassword(passwordHash: string | null | undefined): boolean {
   return !blank(passwordHash) && passwordHash!.trim().toUpperCase() !== PENDING_PASSWORD_RESET;
-}
-
-/** Même règle que `TechnicianProfileCompleteness.missingFields` (gateway), même ordre. */
-export function computeMissingProfileFields(t: TechnicianProfileInputs): TechnicianProfileField[] {
-  const missing: TechnicianProfileField[] = [];
-  if (blank(t.firstName)) missing.push('firstName');
-  if (blank(t.lastName)) missing.push('lastName');
-  if (blank(t.avatarUrl)) missing.push('avatar');
-  if (!hasValidPassword(t.passwordHash)) missing.push('password');
-  if (blank(t.insuranceExpiryDate)) missing.push('insuranceExpiryDate');
-  if (t.hasApplication === false) {
-    missing.push('iban', 'bic', 'bankAccountHolder', 'bankName');
-  } else {
-    if (blank(t.iban)) missing.push('iban');
-    if (blank(t.bic)) missing.push('bic');
-    if (blank(t.bankAccountHolder)) missing.push('bankAccountHolder');
-    if (blank(t.bankName)) missing.push('bankName');
-  }
-  return missing;
 }
 
 export function technicianDisplayName(t: { firstName?: string | null; lastName?: string | null; email?: string }): string {

@@ -8,12 +8,10 @@ import type {
 } from "@/services/interfaces/partners.interface.ts";
 import { services } from '@/services/factory';
 import { normalizeVatNumber } from '@/lib/vatNumber';
-import { computeMissingProfileFields, isProfileFieldRequired } from '@/lib/technicianProfileCompleteness';
+import { fetchQualificationProfileCompleteness } from '@/services/supabase/profile-completeness.service';
 import { QualificationError } from '@/services/errors/qualification.error';
 import { normalizeZones } from '@/lib/zones';
 
-/** Champ virtuel (photo contrôlée OK) — même clé que gateway TechnicianQualificationService.PHOTO_QUALITY */
-const PHOTO_QUALITY_FIELD = 'photoQuality';
 
 /** Re-throw a Supabase RPC error as a typed QualificationError. */
 function rpcError(error: any): never {
@@ -126,8 +124,6 @@ class SupabasePartnersService implements IPartnersService{
       skills: string[];
       yearsExperience: number;
       presentation: string;
-      /** Motivation du candidat (même colonne que presentation). */
-      motivation: string;
       bankAccountHolder: string;
       bankName: string;
       iban: string;
@@ -177,7 +173,6 @@ class SupabasePartnersService implements IPartnersService{
         skills: appData.skills,
         yearsExperience: appData.years_experience,
         presentation: appData.presentation,
-        motivation: appData.presentation,
         bankAccountHolder: appData.bank_account_holder,
         bankName: appData.bank_name,
         iban: appData.iban,
@@ -194,8 +189,8 @@ class SupabasePartnersService implements IPartnersService{
       lastName?: string;
       phone?: string;
       // Application data
-      birthDate?: string;
-      birthPlace?: string;
+      birthDate?: string | null;
+      birthPlace?: string | null;
       address?: string;
       postalCode?: string;
       city?: string;
@@ -229,7 +224,7 @@ class SupabasePartnersService implements IPartnersService{
       if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < parsed.getDate())) age--;
       if (age < 17) throw new Error('Le technicien doit avoir au moins 17 ans');
     }
-    if (data.birthPlace !== undefined && data.birthPlace.trim().length > 70) {
+    if (data.birthPlace != null && data.birthPlace.trim().length > 70) {
       throw new Error('Le lieu de naissance est limité à 70 caractères');
     }
 
@@ -260,10 +255,12 @@ class SupabasePartnersService implements IPartnersService{
 
     // Update partner_applications table
     const appUpdates: Record<string, unknown> = {};
-    if (data.birthDate) appUpdates.birth_date = data.birthDate;
+    if (data.birthDate !== undefined) {
+      appUpdates.birth_date = data.birthDate || null;
+    }
     if (data.birthPlace !== undefined) {
-      const birthPlace = data.birthPlace.trim();
-      if (birthPlace) appUpdates.birth_place = birthPlace;
+      const birthPlace = data.birthPlace?.trim();
+      appUpdates.birth_place = birthPlace || null;
     }
     if (data.address) appUpdates.address = data.address;
     if (data.postalCode) appUpdates.postal_code = data.postalCode;
@@ -317,16 +314,16 @@ class SupabasePartnersService implements IPartnersService{
 
   private async auditBirthChanges(
     oldBirth: { id: string; birth_date: string | null; birth_place: string | null },
-    data: { birthDate?: string; birthPlace?: string },
+    data: { birthDate?: string | null; birthPlace?: string | null },
   ): Promise<void> {
     const actorId = await this.currentUserId();
     if (!actorId) return;
 
     const entries: Array<Record<string, unknown>> = [];
     const newDate = data.birthDate || null;
-    const newPlace = data.birthPlace !== undefined ? data.birthPlace.trim() : null;
+    const newPlace = data.birthPlace !== undefined ? (data.birthPlace?.trim() || null) : null;
 
-    if (newDate && newDate !== oldBirth.birth_date) {
+    if (data.birthDate !== undefined && newDate !== oldBirth.birth_date) {
       entries.push({
         table_name: 'partner_applications',
         record_id: oldBirth.id,
@@ -337,7 +334,7 @@ class SupabasePartnersService implements IPartnersService{
         change_reason: 'Modification fiche technicien (admin)',
       });
     }
-    if (newPlace && newPlace !== oldBirth.birth_place) {
+    if (data.birthPlace !== undefined && newPlace !== oldBirth.birth_place) {
       entries.push({
         table_name: 'partner_applications',
         record_id: oldBirth.id,
@@ -507,7 +504,7 @@ class SupabasePartnersService implements IPartnersService{
   async getQualificationApplications(params: { search?: string; page: number; limit: number }): Promise<QualificationListResult> {
     const { data: appsData, error: appError } = await (supabase as any)
       .from('partner_applications')
-      .select('id, user_id, company_name, siren, vat_number, legal_status, skills, certifications, years_experience, zone, created_at, updated_at, validated_at, status, iban, bic, bank_account_holder, bank_name')
+      .select('id, user_id, company_name, siren, vat_number, legal_status, skills, certifications, years_experience, zone, created_at, updated_at, validated_at, status, insurance_expiry_date, iban, bic, bank_account_holder, bank_name')
       .eq('status', 'qualification')
       .order('created_at', { ascending: false });
     if (appError) throw appError;
@@ -518,28 +515,19 @@ class SupabasePartnersService implements IPartnersService{
     const userIds = apps.map(a => a.user_id).filter(Boolean);
     const { data: usersData, error: usersError } = await (supabase as any)
       .from('users')
-      .select('id, first_name, last_name, email, phone, avatar_url, is_active, password_hash, photo_quality_ok, last_login_at, last_seen_at')
+      .select('id, first_name, last_name, email, phone, avatar_url, is_active, last_login_at, last_seen_at')
       .in('id', userIds);
     if (usersError) throw usersError;
     const usersById = new Map<string, any>((usersData || []).map((u: any) => [u.id, u]));
+    const completenessByUser = await fetchQualificationProfileCompleteness(userIds);
 
     let items: QualificationTechnician[] = apps
       .map(app => {
         const u = usersById.get(app.user_id);
         if (!u) return null;
-        const missing: string[] = computeMissingProfileFields({
-          firstName: u.first_name,
-          lastName: u.last_name,
-          avatarUrl: u.avatar_url,
-          passwordHash: u.password_hash,
-          hasApplication: true,
-          bankAccountHolder: app.bank_account_holder,
-          bankName: app.bank_name,
-          iban: app.iban,
-          bic: app.bic,
-        });
-        if (!u.photo_quality_ok) missing.push(PHOTO_QUALITY_FIELD);
-        const readyForValidation = !missing.some(f => isProfileFieldRequired(f) || f === PHOTO_QUALITY_FIELD);
+        const completeness = completenessByUser.get(app.user_id);
+        const missing: string[] = completeness?.missingProfileFields ?? [];
+        const readyForValidation = completeness?.readyForValidation ?? false;
         return {
           ...app,
           vatNumber: app.vat_number ?? null,
@@ -553,7 +541,7 @@ class SupabasePartnersService implements IPartnersService{
             phone: u.phone,
             avatar_url: u.avatar_url,
             is_active: u.is_active,
-            photo_quality_ok: u.photo_quality_ok,
+            photo_quality_ok: completeness?.photoQualityOk ?? null,
             last_login_at: u.last_login_at ?? null,
             last_seen_at: u.last_seen_at ?? null,
           },

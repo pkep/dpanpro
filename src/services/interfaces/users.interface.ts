@@ -1,6 +1,26 @@
 import type { User, UserRole } from '@/types/auth.types';
 import type { IncompleteTechnicianProfile } from '@/lib/technicianProfileCompleteness';
 
+export interface TechnicianProfileCompletenessResult {
+  userId: string;
+  applicationId: string | null;
+  applicationStatus: string | null;
+  missingFields: string[];
+  missingRequiredFields: string[];
+  isComplete: boolean;
+  photoQualityOk: boolean;
+}
+
+export interface QualificationProfileCompleteness {
+  userId: string;
+  applicationId: string | null;
+  applicationStatus: string | null;
+  missingProfileFields: string[];
+  missingRequiredForValidation: string[];
+  readyForValidation: boolean;
+  photoQualityOk: boolean;
+}
+
 export interface StaffUser {
   id: string;
   firstName: string;
@@ -75,6 +95,8 @@ export interface IUsersService {
   }>;
   /** Techniciens actifs dont le profil est incomplet (nom, prénom, photo, mot de passe, infos bancaires). */
   getIncompleteTechnicianProfiles(): Promise<IncompleteTechnicianProfile[]>;
+  /** Complétude du profil technicien courant (bannière qualification). */
+  getMyProfileCompleteness(): Promise<QualificationProfileCompleteness>;
   getTechnicianPosition(technicianId: string): Promise<{ latitude: number; longitude: number; address: string; city: string } | null>;
   getTechnicianAvatar(technicianId: string): Promise<string | null>;
 
