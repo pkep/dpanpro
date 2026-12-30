@@ -1,18 +1,34 @@
 import { describe, expect, it } from 'vitest';
-import { computeMissingProfileFields, isProfileComplete, isProfileFieldRequired } from './technicianProfileCompleteness';
+import {
+  hasValidPassword,
+  isProfileComplete,
+  isProfileFieldRequired,
+  missingRequiredFields,
+  PENDING_PASSWORD_RESET,
+} from './technicianProfileCompleteness';
 
 describe('profile completeness helper compatibility', () => {
-  const profile = {
-    firstName: 'Jean', lastName: 'Martin', avatarUrl: '/avatar.png', passwordHash: 'hash',
-    hasApplication: true, bankAccountHolder: 'Jean Martin', bankName: 'Banque', iban: 'FR123', bic: 'BANKFR',
-    insuranceExpiryDate: '2030-01-01',
-  };
-  it('accepts populated service fields', () => {
-    expect(computeMissingProfileFields(profile)).toEqual([]);
-    expect(isProfileComplete(computeMissingProfileFields(profile))).toBe(true);
+  it('treats bank holder and bank name as optional, IBAN and BIC as required', () => {
+    expect(isProfileFieldRequired('bankAccountHolder')).toBe(false);
+    expect(isProfileFieldRequired('bankName')).toBe(false);
+    expect(isProfileFieldRequired('iban')).toBe(true);
+    expect(isProfileFieldRequired('bic')).toBe(true);
   });
-  it('reports blank values rather than accepting whitespace', () => {
-    expect(computeMissingProfileFields({ ...profile, iban: '  ' })).toEqual(['iban']);
+
+  it('keeps a profile complete when only optional fields are missing', () => {
+    const missing = ['bankAccountHolder', 'bankName'];
+    expect(missingRequiredFields(missing)).toEqual([]);
+    expect(isProfileComplete(missing)).toBe(true);
+  });
+
+  it('reports a profile incomplete when a required field is missing', () => {
+    expect(missingRequiredFields(['iban', 'bankName'])).toEqual(['iban']);
     expect(isProfileComplete(['iban'])).toBe(false);
+  });
+
+  it('rejects the pending-password sentinel and blank password hashes', () => {
+    expect(hasValidPassword(PENDING_PASSWORD_RESET)).toBe(false);
+    expect(hasValidPassword('  ')).toBe(false);
+    expect(hasValidPassword('a1b2c3d4e5f6')).toBe(true);
   });
 });
