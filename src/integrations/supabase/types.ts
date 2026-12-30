@@ -4364,6 +4364,17 @@ export type Database = {
         }
         Returns: boolean
       }
+      incomplete_technician_profiles: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          avatar_url: string
+          email: string
+          first_name: string
+          last_name: string
+          missing_fields: string[]
+          user_id: string
+        }[]
+      }
       is_admin_or_manager: { Args: { _user_id: string }; Returns: boolean }
       lock_and_get_scheduled_interventions: {
         Args: Record<PropertyKey, never>
@@ -4501,6 +4512,49 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      technician_missing_profile_fields: {
+        Args: {
+          p_avatar_url: string
+          p_bank_account_holder: string
+          p_bank_name: string
+          p_bic: string
+          p_first_name: string
+          p_has_application: boolean
+          p_iban: string
+          p_insurance_expiry_date: string
+          p_last_name: string
+          p_password_hash: string
+        }
+        Returns: string[]
+      }
+      technician_profile_completeness_batch: {
+        Args: { p_user_ids: string[] }
+        Returns: {
+          application_id: string
+          application_status: string
+          is_complete: boolean
+          missing_fields: string[]
+          missing_required_fields: string[]
+          photo_quality_ok: boolean
+          user_id: string
+        }[]
+      }
+      technician_profile_required_fields: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
+      technician_qualification_profile_completeness: {
+        Args: { p_user_ids?: string[] }
+        Returns: {
+          application_id: string
+          application_status: string
+          missing_profile_fields: string[]
+          missing_required_for_validation: string[]
+          photo_quality_ok: boolean
+          ready_for_validation: boolean
+          user_id: string
+        }[]
       }
       technician_status_counts: {
         Args: Record<PropertyKey, never>
