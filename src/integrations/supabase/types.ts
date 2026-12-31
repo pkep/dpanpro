@@ -675,33 +675,39 @@ export type Database = {
       b2b_invoices_lines: {
         Row: {
           amount: number
+          base_ht: number | null
           created_at: string
           details: NonNullable<Json>
           id: string
           intervention_id: string | null
           invoice_id: string
           label: string | null
+          margin_ht: number
           vat_rate: number | null
         }
         ComputedFields: never
         Insert: {
           amount?: number
+          base_ht?: number | null
           created_at?: string
           details?: NonNullable<Json>
           id?: string
           intervention_id?: string | null
           invoice_id: string
           label?: string | null
+          margin_ht?: number
           vat_rate?: number | null
         }
         Update: {
           amount?: number
+          base_ht?: number | null
           created_at?: string
           details?: NonNullable<Json>
           id?: string
           intervention_id?: string | null
           invoice_id?: string
           label?: string | null
+          margin_ht?: number
           vat_rate?: number | null
         }
         Relationships: [
@@ -2049,6 +2055,10 @@ export type Database = {
           affiliate_id: string | null
           arrived_at: string | null
           b2b_invoice_id: string | null
+          b2b_margin_defined: boolean
+          b2b_margin_ht: number
+          b2b_margin_updated_at: string | null
+          b2b_margin_updated_by: string | null
           b2b_note: string | null
           b2b_order_reference: string | null
           b2b_partner_id: string | null
@@ -2134,6 +2144,10 @@ export type Database = {
           affiliate_id?: string | null
           arrived_at?: string | null
           b2b_invoice_id?: string | null
+          b2b_margin_defined?: boolean
+          b2b_margin_ht?: number
+          b2b_margin_updated_at?: string | null
+          b2b_margin_updated_by?: string | null
           b2b_note?: string | null
           b2b_order_reference?: string | null
           b2b_partner_id?: string | null
@@ -2218,6 +2232,10 @@ export type Database = {
           affiliate_id?: string | null
           arrived_at?: string | null
           b2b_invoice_id?: string | null
+          b2b_margin_defined?: boolean
+          b2b_margin_ht?: number
+          b2b_margin_updated_at?: string | null
+          b2b_margin_updated_by?: string | null
           b2b_note?: string | null
           b2b_order_reference?: string | null
           b2b_partner_id?: string | null
@@ -2315,6 +2333,13 @@ export type Database = {
             columns: ["b2b_invoice_id"]
             isOneToOne: false
             referencedRelation: "b2b_invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "interventions_b2b_margin_updated_by_fkey"
+            columns: ["b2b_margin_updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
             referencedColumns: ["id"]
           },
           {
@@ -4461,6 +4486,111 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      set_intervention_b2b_margin: {
+        Args: {
+          p_intervention_id: string
+          p_margin_ht: number
+          p_reason?: string
+        }
+        Returns: {
+          accepted_at: string | null
+          address: string
+          affiliate_code: string | null
+          affiliate_id: string | null
+          arrived_at: string | null
+          b2b_invoice_id: string | null
+          b2b_margin_defined: boolean
+          b2b_margin_ht: number
+          b2b_margin_updated_at: string | null
+          b2b_margin_updated_by: string | null
+          b2b_note: string | null
+          b2b_order_reference: string | null
+          b2b_partner_id: string | null
+          b2b_price_cap: number | null
+          b2b_report: string | null
+          b2b_site_id: string | null
+          billing_mode: string | null
+          billing_type: string
+          campaign_code: string | null
+          campaign_discount_amount: number | null
+          campaign_id: string | null
+          category: string
+          city: string
+          client_email: string | null
+          client_first_name: string | null
+          client_id: string | null
+          client_last_name: string | null
+          client_phone: string | null
+          client_photos_count: number | null
+          completed_at: string | null
+          created_at: string
+          customer_consent: boolean | null
+          description: string | null
+          escalation_completed_at: string | null
+          escalation_consent_signature_data: string | null
+          escalation_consent_signature_id: string | null
+          escalation_consent_signed_at: string | null
+          escalation_notes: string | null
+          escalation_photos: Json | null
+          escalation_reason: string | null
+          escalation_requested_at: string | null
+          escalation_type: string | null
+          estimated_price: number | null
+          expected_completion_date: string | null
+          final_price: number | null
+          id: string
+          intervention_duration_seconds: number | null
+          invoice_number: string | null
+          invoice_pdf_url: string | null
+          invoice_signature_data: string | null
+          invoice_signature_id: string | null
+          invoice_signed_at: string | null
+          is_active: boolean
+          is_processing: boolean
+          latitude: number | null
+          longitude: number | null
+          other_prestation_label: string | null
+          other_prestation_price: number | null
+          parent_id_intervention: string | null
+          photos: string[] | null
+          postal_code: string
+          priority: string
+          prix_max: number | null
+          prix_min: number | null
+          questionnaire_answers: Json | null
+          questionnaire_resultat_id: string | null
+          quote_number: string | null
+          quote_pdf_url: string | null
+          quote_signature_data: string | null
+          quote_signature_id: string | null
+          quote_signed_at: string | null
+          response_time_seconds: number | null
+          scheduled_at: string | null
+          service_started: boolean | null
+          started_at: string | null
+          status: string
+          suspended: boolean
+          suspended_at: string | null
+          suspended_by: string | null
+          suspension_reason: string | null
+          technician_id: string | null
+          title: string
+          tracking_code: string | null
+          travel_time_seconds: number | null
+          updated_at: string
+          vat_rate: number | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "interventions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      set_interventions_b2b_margins: {
+        Args: { p_items: Json; p_reason?: string }
+        Returns: Json
       }
       submit_technician_application: {
         Args: { p_application: Json }
