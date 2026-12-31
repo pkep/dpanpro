@@ -194,6 +194,8 @@ export interface IInterventionsService {
   assignTechnician(id: string, technicianId: string, options?: AssignTechnicianOptions): Promise<void>;
   /** Définir/augmenter le plafond de prix B2B (ADMIN/MANAGER). */
   updateB2bPriceCap(id: string, b2bPriceCap: number | null): Promise<Intervention>;
+  /** Définir la marge HT Dépan.Pro d'une intervention B2B finalisée (ADMIN/MANAGER). */
+  updateB2bMargin(id: string, marginHt: number, reason?: string): Promise<Intervention>;
   toggleActive(id: string, isActive: boolean): Promise<void>;
   cancelIntervention(id: string, reason: string): Promise<void>;
 

@@ -80,7 +80,7 @@ serve(async (req) => {
 
         const { data: interventions, error: iErr } = await supabase
           .from("interventions")
-          .select("id, category, description, questionnaire_answers, final_price, estimated_price, completed_at, tracking_code, b2b_order_reference, address, postal_code, city, technician_id, invoice_number, vat_rate")
+          .select("id, category, description, questionnaire_answers, final_price, estimated_price, completed_at, tracking_code, b2b_order_reference, address, postal_code, city, technician_id, invoice_number, vat_rate, b2b_margin_ht")
           .eq("b2b_partner_id", partner.id)
           .is("b2b_invoice_id", null)
           .eq("status", "completed")
@@ -122,6 +122,8 @@ serve(async (req) => {
             intervention_id: l.interventionId,
             label: l.label,
             amount: l.amount,
+            base_ht: l.baseHt ?? l.amount,
+            margin_ht: l.marginHt ?? 0,
             vat_rate: l.vatRate ?? (partner.construction_company === true ? 0 : 20),
             details: {
               interventionDate: l.interventionDate,

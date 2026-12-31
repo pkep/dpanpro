@@ -6,7 +6,7 @@ import type {
   B2bSite, B2bSiteInput, B2bDashboardData, B2bInterventionDetail,
   B2bSecuritySettings, B2bInvoicePaymentIntent, B2bNotificationRecipient,
   B2bNotificationAction, B2bQualificationRequest, B2bActivityType, B2bManagedSitesCount,
-  B2bTestIntervention,
+  B2bTestIntervention, B2bPartnerMarginCandidates, B2bMarginCandidate, B2bMarginUpdateItem,
 } from '@/services/interfaces/b2b.interface';
 import { geocodingService } from '@/services/components/geocoding/geocoding.service';
 import { recordInterventionStatusChange } from '@/services/supabase/intervention-history-status.service';
@@ -272,7 +272,7 @@ class SupabaseB2bService implements IB2bService {
     const ids = rows.map((r) => r.id);
     const linesByInvoice = new Map<string, B2bInvoiceLine[]>();
     if (ids.length) {
-      const { data: lines } = await db.from('b2b_invoices_lines').select('*').in('invoice_id', ids);
+      const { data: lines } = await db.from('b2b_invoices_lines').select('id, invoice_id, intervention_id, label, amount, vat_rate, details, created_at').in('invoice_id', ids);
       for (const l of (lines || []) as Record<string, unknown>[]) {
         const key = String(l.invoice_id);
         linesByInvoice.set(key, [...(linesByInvoice.get(key) || []), mapLine(l)]);
@@ -291,10 +291,108 @@ class SupabaseB2bService implements IB2bService {
   async getInvoice(id: string): Promise<B2bInvoice> {
     const { data, error } = await db.from('b2b_invoices').select('*, b2b_partners(company_name)').eq('id', id).single();
     if (error) throw error;
-    const { data: lines } = await db.from('b2b_invoices_lines').select('*').eq('invoice_id', id);
+    const { data: lines } = await db.from('b2b_invoices_lines').select('id, invoice_id, intervention_id, label, amount, vat_rate, details, created_at').eq('invoice_id', id);
     const partner = data.b2b_partners as { company_name?: string } | null;
     const mappedLines = ((lines || []) as Record<string, unknown>[]).map(mapLine);
     return mapInvoice({ ...data, partner_name: partner?.company_name ?? null }, await enrichInvoiceLines(mappedLines));
+  }
+
+  async getMarginCandidates(month: string): Promise<B2bPartnerMarginCandidates[]> {
+    const [yearStr, monthStr] = month.split('-');
+    const year = Number(yearStr);
+    const m = Number(monthStr);
+    const start = `${month}-01`;
+    const end = new Date(Date.UTC(year, m, 0)).toISOString().slice(0, 10);
+    const from = `${start}T00:00:00.000Z`;
+    const to = `${end}T23:59:59.999Z`;
+
+    const { data: partners, error: pErr } = await db
+      .from('b2b_partners')
+      .select('id, company_name, construction_company, is_test_account')
+      .eq('is_active', true);
+    if (pErr) throw pErr;
+    const activePartners = ((partners ?? []) as Array<Record<string, unknown>>)
+      .filter((p) => p.is_test_account !== true)
+      .map((p) => ({
+        id: String(p.id),
+        name: String(p.company_name ?? ''),
+        construction: p.construction_company === true,
+      }));
+    if (activePartners.length === 0) return [];
+    const partnerById = new Map(activePartners.map((p) => [p.id, p]));
+
+    const { data: rows, error: iErr } = await db
+      .from('interventions')
+      .select('id, b2b_partner_id, tracking_code, b2b_order_reference, category, completed_at, final_price, estimated_price, vat_rate, b2b_margin_ht, b2b_margin_defined')
+      .in('b2b_partner_id', activePartners.map((p) => p.id))
+      .is('b2b_invoice_id', null)
+      .eq('status', 'completed')
+      .gte('completed_at', from)
+      .lte('completed_at', to)
+      .order('completed_at', { ascending: true });
+    if (iErr) throw iErr;
+
+    const groups = new Map<string, B2bMarginCandidate[]>();
+    for (const row of (rows ?? []) as Array<Record<string, unknown>>) {
+      const partnerId = String(row.b2b_partner_id ?? '');
+      const partner = partnerById.get(partnerId);
+      if (!partner) continue;
+      const construction = partner.construction;
+      const rawRate = row.vat_rate != null ? Number(row.vat_rate) : null;
+      const vatRate = rawRate === 0 || rawRate === 20 ? rawRate : (construction ? 0 : 20);
+      const ttc = Math.round(Number(row.final_price ?? row.estimated_price ?? 0) * 100) / 100;
+      const baseHt = vatRate > 0
+        ? Math.round((ttc / (1 + vatRate / 100)) * 100) / 100
+        : ttc;
+      const rawMargin = Number(row.b2b_margin_ht ?? 0);
+      const marginHt = Number.isFinite(rawMargin) && rawMargin > 0
+        ? Math.round(rawMargin * 100) / 100
+        : 0;
+      const billedHt = Math.round((baseHt + marginHt) * 100) / 100;
+      const vatAmount = Math.round(billedHt * (vatRate / 100) * 100) / 100;
+      const totalTtc = Math.round((billedHt + vatAmount) * 100) / 100;
+      const candidate: B2bMarginCandidate = {
+        interventionId: String(row.id),
+        trackingCode: (row.tracking_code as string | null) ?? null,
+        b2bOrderReference: (row.b2b_order_reference as string | null) ?? null,
+        category: (row.category as string | null) ?? null,
+        completedAt: (row.completed_at as string | null) ?? null,
+        finalPrice: ttc,
+        vatRate,
+        baseHt,
+        marginHt,
+        marginDefined: row.b2b_margin_defined === true,
+        billedHt,
+        vatAmount,
+        totalTtc,
+      };
+      groups.set(partnerId, [...(groups.get(partnerId) ?? []), candidate]);
+    }
+
+    return activePartners
+      .filter((p) => groups.has(p.id))
+      .map((p) => {
+        const interventions = groups.get(p.id) ?? [];
+        return {
+          partnerId: p.id,
+          partnerName: p.name,
+          unmarginedCount: interventions.filter((i) => !i.marginDefined).length,
+          interventions,
+        };
+      });
+  }
+
+  async setB2bMargins(items: B2bMarginUpdateItem[]): Promise<void> {
+    if (items.length === 0) return;
+    const { error } = await db.rpc('set_interventions_b2b_margins', {
+      p_items: items.map((i) => ({
+        interventionId: i.interventionId,
+        marginHt: i.marginHt,
+        reason: i.reason ?? null,
+      })),
+      p_reason: null,
+    });
+    if (error) throw error;
   }
 
   async generateMonthlyInvoices(month: string): Promise<B2bMonthlyGenerationResult> {
@@ -398,7 +496,7 @@ class SupabaseB2bService implements IB2bService {
 
     let query = db
       .from('interventions')
-      .select('*')
+      .select('id, created_at, completed_at, tracking_code, category, status, title, description, address, city, postal_code, estimated_price, final_price, quote_pdf_url, invoice_pdf_url, b2b_invoice_id, client_first_name, client_last_name, b2b_order_reference, b2b_site_id, b2b_report, b2b_note, priority, quote_signed_at, accepted_at, started_at, arrived_at')
       .eq('b2b_partner_id', partner.id)
       .order('created_at', { ascending: false });
     if (filters?.status) query = query.eq('status', filters.status);

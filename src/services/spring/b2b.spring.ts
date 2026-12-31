@@ -5,6 +5,7 @@ import type {
   B2bMonthlyGenerationResult, B2bSite, B2bSiteInput, B2bDashboardData,
   B2bInterventionDetail, B2bSecuritySettings, B2bInvoicePaymentIntent,
   B2bNotificationRecipient, B2bNotificationAction, B2bQualificationRequest, B2bTestIntervention,
+  B2bPartnerMarginCandidates, B2bMarginUpdateItem,
 } from '@/services/interfaces/b2b.interface';
 
 export class SpringB2bService implements IB2bService {
@@ -37,6 +38,14 @@ export class SpringB2bService implements IB2bService {
 
   getInvoice(id: string): Promise<B2bInvoice> {
     return springHttp.get<B2bInvoice>(`/b2b-invoices/${id}`);
+  }
+
+  getMarginCandidates(month: string): Promise<B2bPartnerMarginCandidates[]> {
+    return springHttp.get<B2bPartnerMarginCandidates[]>('/b2b-invoices/margin-candidates', { month });
+  }
+
+  async setB2bMargins(items: B2bMarginUpdateItem[]): Promise<void> {
+    await springHttp.patch('/interventions/b2b-margins', { items });
   }
 
   generateMonthlyInvoices(month: string): Promise<B2bMonthlyGenerationResult> {

@@ -270,6 +270,8 @@ export interface AdminInterventionRow {
   client_photos_count?: number | null;
   b2b_partner_id?: string | null;
   b2b_invoice_id?: string | null;
+  b2b_margin_ht?: number | null;
+  b2b_margin_defined?: boolean | null;
   client_first_name?: string | null;
   client_last_name?: string | null;
   client_phone?: string | null;
@@ -311,6 +313,8 @@ export function mapAdminInterventionRow(row: AdminInterventionRow): Intervention
     clientPhotosCount: row.client_photos_count ?? 0,
     b2bPartnerId: row.b2b_partner_id ?? null,
     b2bInvoiceId: row.b2b_invoice_id ?? null,
+    b2bMarginHt: row.b2b_margin_ht ?? 0,
+    b2bMarginDefined: row.b2b_margin_defined === true,
     b2bCompanyName: b2b?.company_name ?? null,
     b2bContactFirstName: b2b?.contact_firstname ?? null,
     b2bContactLastName: b2b?.contact_lastname ?? null,

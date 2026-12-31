@@ -19,6 +19,10 @@ export interface B2bInvoiceLine {
   interventionId: string;
   label: string;
   amount: number;
+  /** Montant HT intervention avant marge Dépan.Pro (snapshot interne). */
+  baseHt?: number;
+  /** Marge HT Dépan.Pro appliquée à la ligne (snapshot interne). */
+  marginHt?: number;
   /** Taux TVA appliqué à la ligne (0 ou 20). Défaut : règle partenaire. */
   vatRate?: number;
   /** Snapshot d'intervention pour la facture mensuelle. */

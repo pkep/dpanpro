@@ -316,6 +316,36 @@ export interface B2bTestIntervention {
   createdAt: string;
 }
 
+
+export interface B2bMarginCandidate {
+  interventionId: string;
+  trackingCode: string | null;
+  b2bOrderReference: string | null;
+  category: string | null;
+  completedAt: string | null;
+  finalPrice: number | null;
+  vatRate: number;
+  baseHt: number;
+  marginHt: number;
+  marginDefined: boolean;
+  billedHt: number;
+  vatAmount: number;
+  totalTtc: number;
+}
+
+export interface B2bPartnerMarginCandidates {
+  partnerId: string;
+  partnerName: string;
+  unmarginedCount: number;
+  interventions: B2bMarginCandidate[];
+}
+
+export interface B2bMarginUpdateItem {
+  interventionId: string;
+  marginHt: number;
+  reason?: string;
+}
+
 export interface IB2bService {
   // Partenaires
   getPartners(search?: string): Promise<B2bPartner[]>;
@@ -327,6 +357,10 @@ export interface IB2bService {
   // Factures mensuelles
   getInvoices(partnerId?: string, month?: string): Promise<B2bInvoice[]>;
   getInvoice(id: string): Promise<B2bInvoice>;
+  /** Interventions B2B terminées non facturées du mois, groupées par partenaire (marges admin). */
+  getMarginCandidates(month: string): Promise<B2bPartnerMarginCandidates[]>;
+  /** Définit en lot les marges HT B2B d'interventions finalisées non facturées. */
+  setB2bMargins(items: B2bMarginUpdateItem[]): Promise<void>;
   /** Génère les factures mensuelles de tous les partenaires actifs pour un mois (AAAA-MM). */
   generateMonthlyInvoices(month: string): Promise<B2bMonthlyGenerationResult>;
   /** Aperçu transitoire (aucune persistance) du PDF de la facture du mois pour un partenaire. */

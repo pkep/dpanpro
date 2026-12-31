@@ -92,6 +92,12 @@ export interface Intervention {
   b2bSiteId?: string | null;
   /** Plafond de prix B2B (TTC) — contrôle avec marge (voir lib/b2bPriceCap). */
   b2bPriceCap?: number | null;
+  /** Marge HT Dépan.Pro sur la facture mensuelle B2B. */
+  b2bMarginHt?: number | null;
+  /** true = marge B2B explicitement pointée (0 inclus). */
+  b2bMarginDefined?: boolean;
+  /** Taux TVA hérité du devis (0 ou 20). */
+  vatRate?: number | null;
   /** Entreprise de construction (BTP) : TVA B2B en autoliquidation (0 %). */
   b2bConstructionCompany?: boolean | null;
   // Champs enrichis uniquement par la liste admin (outil du tableau)
@@ -311,6 +317,8 @@ export interface InterventionAdminView {
   clientPhotosCount?: number;
   b2bPartnerId?: string | null;
   b2bInvoiceId?: string | null;
+  b2bMarginHt?: number | null;
+  b2bMarginDefined?: boolean;
   b2bCompanyName?: string | null;
   b2bContactFirstName?: string | null;
   b2bContactLastName?: string | null;

@@ -1,4 +1,4 @@
-import type { IInterventionsService, AssignTechnicianOptions, CreateFromInterventionInput, CreateFromInterventionResult } from '@/services/interfaces/interventions.interface';
+import type { IInterventionsService, AssignTechnicianOptions } from '@/services/interfaces/interventions.interface';
 import {
   Intervention,
   InterventionFormData,
@@ -216,6 +216,11 @@ export class SpringInterventionsService implements IInterventionsService {
   // PATCH /interventions/{id}/b2b-price-cap
   async updateB2bPriceCap(id: string, b2bPriceCap: number | null): Promise<Intervention> {
     return springHttp.patch<Intervention>(`/interventions/${id}/b2b-price-cap`, { b2bPriceCap });
+  }
+
+  // PATCH /interventions/{id}/b2b-margin
+  async updateB2bMargin(id: string, marginHt: number, reason?: string): Promise<Intervention> {
+    return springHttp.patch<Intervention>(`/interventions/${id}/b2b-margin`, { marginHt, reason: reason ?? null });
   }
 
   // PATCH /interventions/{id}/active (field: active)

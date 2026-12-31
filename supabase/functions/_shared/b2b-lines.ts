@@ -18,6 +18,7 @@ type InterventionRow = {
   technician_id?: string | null;
   invoice_number?: string | null;
   vat_rate?: number | null;
+  b2b_margin_ht?: number | null;
 };
 
 /** Construit les lignes détaillées de la facture mensuelle B2B. */
@@ -63,10 +64,18 @@ export async function buildB2bMonthlyLines(
     const address = [i.address, cityPostal].filter(Boolean).join(", ");
     const reference = i.tracking_code || i.id;
     const vatRate = resolveB2bVatRate(i.vat_rate, constructionCompany);
+    const baseHt = toHtFromTtcAtRate(Number(i.final_price ?? i.estimated_price ?? 0), vatRate);
+    const rawMargin = Number(i.b2b_margin_ht ?? 0);
+    const marginHt = Number.isFinite(rawMargin) && rawMargin > 0
+      ? Math.round(rawMargin * 100) / 100
+      : 0;
+    const amount = Math.round((baseHt + marginHt) * 100) / 100;
     return {
       interventionId: i.id,
       label: `Prestation de services en sous-traitance - Référence ${reference}`,
-      amount: toHtFromTtcAtRate(Number(i.final_price ?? i.estimated_price ?? 0), vatRate),
+      amount,
+      baseHt,
+      marginHt,
       vatRate,
       interventionDate: i.completed_at ? String(i.completed_at).slice(0, 10) : null,
       externalRef: i.b2b_order_reference ?? null,
