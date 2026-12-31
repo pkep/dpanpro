@@ -49,7 +49,7 @@ export interface IQuotesService {
   calculateTotalHT(lines: QuoteInput[]): number;
   getVatRate(service: Service, isCompany: boolean): number;
   calculateQuoteSummary(service: Service, multiplier: number, isCompany: boolean, isMultiplierEnabled?: boolean): QuoteSummary;
-  saveQuoteLines(interventionId: string, lines: QuoteInput[]): Promise<QuoteLine[]>;
+  saveQuoteLines(interventionId: string, lines: QuoteInput[], options?: { skipB2bCapCheck?: boolean }): Promise<QuoteLine[]>;
   getQuoteLines(interventionId: string): Promise<QuoteLine[]>;
   /**
    * Ids des interventions ayant au moins une ligne de devis (batch).

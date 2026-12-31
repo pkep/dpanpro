@@ -1,4 +1,3 @@
-import { QuoteCalculations } from '@/lib/quoteCalculations';
 import { supabase } from '@/integrations/supabase/client';
 import type { IQuotesService, QuoteLine, QuoteInput, QuoteSummary, Service } from '@/services/interfaces/quotes.interface';
 import type { DbQuoteLine } from '@/services/interfaces/supabase-database.interface';
@@ -6,11 +5,83 @@ import { isB2bCapExceeded, b2bEffectiveCap } from '@/lib/b2bPriceCap';
 import { affiliateCampaignService } from '@/services/supabase/affiliate-campaign.service';
 import { applyCampaignDiscounts, resolveActiveCampaigns } from '@/lib/campaignDiscount';
 
-export class SupabaseQuotesService extends QuoteCalculations implements IQuotesService {
+const QUOTE_LINES_CONFIG: Record<'displacement' | 'security' | 'repair', { label: string }> = {
+  displacement: { label: 'Déplacement technicien' },
+  security: { label: 'Mise en sécurité' },
+  repair: { label: 'Dépannage' },
+};
+
+export class SupabaseQuotesService implements IQuotesService {
+  /**
+   * Generate quote lines for an intervention based on service prices and multiplier
+   * Only includes lines with a price > 0
+   */
+  generateQuoteLines(service: Service, multiplier: number, isMultiplierEnabled: boolean = true): QuoteInput[] {
+    const lines: QuoteInput[] = [];
+    const effectiveMultiplier = isMultiplierEnabled ? multiplier : 1;
+
+    // Add displacement line if price > 0
+    if (service.displacementPrice > 0) {
+      lines.push({
+        lineType: 'displacement',
+        label: QUOTE_LINES_CONFIG.displacement.label,
+        basePrice: service.displacementPrice,
+        multiplier: effectiveMultiplier,
+      });
+    }
+
+    // Add security line if price > 0
+    if (service.securityPrice > 0) {
+      lines.push({
+        lineType: 'security',
+        label: QUOTE_LINES_CONFIG.security.label,
+        basePrice: service.securityPrice,
+        multiplier: effectiveMultiplier,
+      });
+    }
+
+    return lines;
+  }
+
+  /**
+   * Calculate total HT from quote lines
+   */
+  calculateTotalHT(lines: QuoteInput[]): number {
+    return lines.reduce((sum, line) => {
+      return sum + Math.round(line.basePrice * line.multiplier * 100) / 100;
+    }, 0);
+  }
+
+  /**
+   * Get VAT rate based on client type
+   */
+  getVatRate(service: Service, isCompany: boolean): number {
+    return isCompany ? service.vatRateProfessional : service.vatRateIndividual;
+  }
+
+  /**
+   * Calculate complete quote summary with HT, VAT and TTC
+   */
+  calculateQuoteSummary(service: Service, multiplier: number, isCompany: boolean, isMultiplierEnabled: boolean = true): QuoteSummary {
+    const lines = this.generateQuoteLines(service, multiplier, isMultiplierEnabled);
+    const totalHT = this.calculateTotalHT(lines);
+    const vatRate = this.getVatRate(service, isCompany);
+    const vatAmount = Math.round(totalHT * (vatRate / 100) * 100) / 100;
+    const totalTTC = Math.round((totalHT + vatAmount) * 100) / 100;
+
+    return {
+      lines,
+      totalHT,
+      vatRate,
+      vatAmount,
+      totalTTC,
+    };
+  }
+
   /**
    * Save quote lines to database
    */
-  async saveQuoteLines(interventionId: string, lines: QuoteInput[]): Promise<QuoteLine[]> {
+  async saveQuoteLines(interventionId: string, lines: QuoteInput[], options?: { skipB2bCapCheck?: boolean }): Promise<QuoteLine[]> {
     // Lignes "métier" uniquement : on retire une éventuelle ligne de remise déjà injectée.
     const baseLines = lines.filter((l) => l.lineType !== 'campaign_discount');
 
@@ -58,8 +129,9 @@ export class SupabaseQuotesService extends QuoteCalculations implements IQuotesS
 
     const allLines = [...baseLines, ...campaignLines];
 
-    // Plafond de prix B2B : bloque la sauvegarde du devis si le total TTC dépasse le plafond effectif.
-    if (isB2b) {
+    // Plafond de prix B2B : bloque la sauvegarde du devis si le total TTC dépasse le plafond effectif,
+    // sauf finalisation admin/manager (bypass explicite).
+    if (isB2b && !options?.skipB2bCapCheck) {
       if (inv?.b2b_price_cap == null) {
         throw new Error('Aucun plafond de prix B2B défini. Contactez un manager pour le définir avant de valider.');
       }

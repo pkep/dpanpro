@@ -475,12 +475,14 @@ class SupabaseInterventionsService implements IInterventionsService {
     options?: { skipInvoiceEmail?: boolean },
   ): Promise<void> {
     const current = new Date().toISOString()
-    const { data: timing } = await supabase
+    const { data: timing } = await (supabase as any)
       .from('interventions')
-      .select('started_at, arrived_at')
+      .select('started_at, arrived_at, billing_type, b2b_partner_id')
       .eq('id', interventionId)
       .single();
     const startedAt = timing?.started_at ?? timing?.arrived_at ?? null;
+    const timingB2b = timing as { billing_type?: string | null; b2b_partner_id?: string | null } | null;
+    const isB2b = timingB2b?.billing_type === 'b2b' || !!timingB2b?.b2b_partner_id;
     const durationSeconds = startedAt
       ? Math.max(0, Math.round((new Date(current).getTime() - new Date(startedAt).getTime()) / 1000))
       : null;
@@ -505,17 +507,19 @@ class SupabaseInterventionsService implements IInterventionsService {
 
     console.log(`Intervention ${interventionId} final price updated to ${finalPrice}`);
 
-    // send end intervention notification
-    if (!options?.skipInvoiceEmail) {
+    // B2B : aucun email/facture au client à la finalisation — la facture récapitulative
+    // est envoyée mensuellement au partenaire. Les appels Edge sont non bloquants
+    // pour ne pas laisser un statut completed sans retour succès.
+    if (!options?.skipInvoiceEmail && !isB2b) {
       await supabase.functions.invoke('send-invoice-email', {
-          body: { interventionId }
-          });
+        body: { interventionId },
+      }).catch((e) => console.error('send-invoice-email failed:', e));
     }
 
-    // store invoice into storage
+    // store invoice into storage (justificatif par intervention)
     await supabase.functions.invoke('upload-invoice-pdf', {
-        body: { interventionId }
-    });
+      body: { interventionId },
+    }).catch((e) => console.error('upload-invoice-pdf failed:', e));
 
   }
 
